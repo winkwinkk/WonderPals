@@ -1,0 +1,95 @@
+{
+  "mock": true,
+  "scenario": "周长为16的长方形面积一定相同吗？请举例并复核。",
+  "schedule": [
+    {
+      "agent_id": "mischief",
+      "action": "CHALLENGE",
+      "target_id": "T2",
+      "trigger_ids": [
+        "U1"
+      ],
+      "reason": "学生要求举反例",
+      "version": 1
+    },
+    {
+      "agent_id": "role_model",
+      "action": "VERIFY",
+      "target_id": "card1",
+      "trigger_ids": [
+        "card1"
+      ],
+      "reason": "需另一角色引用挑战卡并复核",
+      "version": 1
+    },
+    {
+      "agent_id": null,
+      "action": "NO_CANDIDATE",
+      "target_id": null,
+      "trigger_ids": [
+        "I2"
+      ],
+      "reason": "无可推进动作",
+      "version": 1
+    },
+    {
+      "agent_id": "clever",
+      "action": "EXPLAIN",
+      "target_id": "T2",
+      "trigger_ids": [
+        "U1"
+      ],
+      "reason": "固定轮询首轮",
+      "version": 1
+    }
+  ],
+  "control": [
+    {
+      "status": "CONTINUE",
+      "reason": "仍需跨角色核验",
+      "pending_issue_ids": [
+        "I2"
+      ],
+      "evidence_ids": [],
+      "version": 1
+    },
+    {
+      "status": "COMPLETED",
+      "reason": "另一角色已核实两组周长均为16，面积分别为15和12",
+      "pending_issue_ids": [],
+      "evidence_ids": [
+        "E1",
+        "E2",
+        "review1"
+      ],
+      "version": 1
+    },
+    {
+      "status": "WAIT_USER",
+      "reason": "等待学生补充条件",
+      "pending_issue_ids": [
+        "I2"
+      ],
+      "evidence_ids": [],
+      "version": 1
+    },
+    {
+      "status": "PAUSED",
+      "reason": "没有可推进的动作",
+      "pending_issue_ids": [
+        "I2"
+      ],
+      "evidence_ids": [],
+      "version": 1
+    },
+    {
+      "status": "STOPPED",
+      "reason": "学生主动停止",
+      "pending_issue_ids": [
+        "I2"
+      ],
+      "evidence_ids": [],
+      "version": 1
+    }
+  ]
+}
