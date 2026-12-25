@@ -7,3 +7,8 @@ __pycache__/
 .pytest_cache/
 node_modules/
 dist/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log
+/runs/
