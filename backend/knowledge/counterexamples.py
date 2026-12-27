@@ -36,17 +36,19 @@ def start_question(state: DialogueState, ctx: EvidenceContext, source: str, text
     return True
 
 
-def add_proof(ctx: EvidenceContext, node: str, polarity: str, *, dependencies=(), evidence=(), rule=None) -> None:
-    dependencies, evidence = tuple(sorted(set(dependencies))), tuple(sorted(set(evidence)))
-    pid = record_id(ctx.scope, "proof", node, polarity, list(dependencies), list(evidence), rule)
-    ctx.graph.justify(Justification(pid, node, polarity, dependencies, evidence, rule))
+def add_proof(ctx: EvidenceContext, node: str, polarity: str, *,
+              dependencies=(), evidence=(), conditions=(), rule=None, independent_of=None) -> None:
+    dependencies = tuple(sorted(set(dependencies)))
+    evidence = tuple(sorted(set(evidence)))
+    conditions = tuple(sorted(set(conditions)))
+    pid = record_id(ctx.scope, "proof", node, polarity, list(dependencies), list(evidence),
+                    list(conditions), rule, independent_of)
+    ctx.graph.justify(Justification(pid, node, polarity, dependencies, evidence, rule, conditions, independent_of))
 
 
-def _wait_for(ctx: EvidenceContext, result: AgentResult, receipt_ids: set[str]) -> bool:
-    missing = receipt_ids - ctx.seen_receipt_ids
-    for rid in missing:
-        ctx.pending_by_receipt.setdefault(rid, set()).add(result.result_id)
-    return bool(missing)
+def _track_missing_receipts(ctx: EvidenceContext, result: AgentResult) -> None:
+    for receipt_id in set(result.tool_result_ids) - ctx.seen_receipt_ids:
+        ctx.pending_by_receipt.setdefault(receipt_id, set()).add(result.result_id)
 
 
 def _claim(ctx: EvidenceContext, result: AgentResult, content: dict) -> str:
@@ -87,8 +89,7 @@ def challenge(ctx: EvidenceContext, result: AgentResult) -> None:
         "second": {"length": second.length, "width": second.width}, "unit": condition.unit,
     }
     cid = _claim(ctx, result, {**proposition, "goal_key": "valid_pair"})
-    if _wait_for(ctx, result, set(result.tool_result_ids)):
-        return
+    _track_missing_receipts(ctx, result)
     owned = {x.receipt.tool_result_id: x for x in _owned_receipts(ctx, result)}
     if (len({first.tool_result_id, second.tool_result_id}) != 2
             or not {first.tool_result_id, second.tool_result_id} <= set(card.references)):
@@ -112,9 +113,8 @@ def challenge(ctx: EvidenceContext, result: AgentResult) -> None:
         if match is None:
             continue
         polarity = "refute" if refuted or match == "refute" else "support"
-        add_proof(ctx, cid, polarity, dependencies=(condition.id,),
+        add_proof(ctx, cid, polarity, conditions=(condition.id,),
                   evidence=(*chosen, entry.evidence_id), rule=expected.rule.id)
-        return
 
 
 def review(ctx: EvidenceContext, result: AgentResult, current: dict) -> None:
@@ -133,14 +133,12 @@ def review(ctx: EvidenceContext, result: AgentResult, current: dict) -> None:
             or not isinstance(card.content, dict) or card.content.get("goal_key") != "valid_pair"):
         raise ValueError("Review must target the card from its own verification request")
     rid = _claim(ctx, result, {"goal_key": "peer_review", "target_id": target})
-    if card.status != "VERIFIED" or _wait_for(ctx, result, set(result.tool_result_ids)):
+    _track_missing_receipts(ctx, result)
+    if card.status != "VERIFIED":
         return
     proposition = parse_proposition({key: value for key, value in card.content.items() if key != "goal_key"})
-    original_sources = {current[eid].source_id for eid in card.evidence_ids}
     for entry in sorted(_owned_receipts(ctx, result), key=lambda entry: entry.evidence_id):
-        if entry.capture.event_id in original_sources:
-            continue
         if match_receipt(proposition, entry.receipt, unit=entry.capture.unit) == "support":
             add_proof(ctx, rid, "support", dependencies=(target,), evidence=(entry.evidence_id,),
-                      rule=proposition.rule.id)
+                      rule=proposition.rule.id, independent_of=target)
             return

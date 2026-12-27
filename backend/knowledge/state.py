@@ -8,6 +8,9 @@ from backend.shared.runtime import AgentRequest, AgentResult, DialogueEvent, Too
 from backend.shared.state import Claim, DialogueState, Evidence, Issue
 
 from .counterexamples import add_proof, challenge, review, start_question
+from .decimal_task import (
+    comparison, correction, correction_target, ground_assertions, operand_id, register_assertion, start_comparison,
+)
 from .evidence import Capture, EvidenceContext, Scope, TrustedReceipt, UpdatePlan, maintain, record_id
 from .math_claims import canonical_json, match_receipt, parse_proposition, validate_math_receipt
 from .rectangle_task import calculation, check_calculation, revise, start_solve
@@ -58,16 +61,21 @@ def _accept_receipt(ctx: EvidenceContext, event: DialogueEvent, capture: Capture
                 if key in ctx.conditions and receipt.arguments[arg] == ctx.conditions[key].value
                 and capture.unit == ctx.conditions[key].unit]
     scoped = bool(keys) and len(premises) == len(keys)
+    if receipt.tool_name == "compare_decimal" and capture.unit is None:
+        operands = operand_id(ctx, receipt.arguments)
+        if operands is not None:
+            premises = [operands]
+            scoped = True
     ctx.graph.add(Evidence(id=eid, version=event.version, source_type="tool", source_id=event.event_id,
                            content=content, status="PENDING" if scoped else "VERIFIED",
                            reason="Validated tool receipt", dependency_ids=[], evidence_ids=[]))
     if scoped:
-        add_proof(ctx, eid, "support", dependencies=premises)
+        add_proof(ctx, eid, "support", conditions=premises)
     ctx.receipts[receipt.tool_result_id] = TrustedReceipt(capture, receipt, eid)
     return None
 
 
-def _accept_result(ctx: EvidenceContext, event: DialogueEvent) -> None:
+def _accept_result(ctx: EvidenceContext, event: DialogueEvent, goal: str) -> None:
     data = event.payload
     if data.keys() - AgentResult.model_fields.keys() - {"decision"}:
         raise ValueError("Unexpected agent result fields")
@@ -84,13 +92,22 @@ def _accept_result(ctx: EvidenceContext, event: DialogueEvent) -> None:
         if (decision.version, decision.agent_id, decision.action, decision.target_id) != (
                 req.version, req.agent_id, req.action, req.target_id):
             raise ValueError("Agent decision does not match its request")
-    if result.artifact_type not in {"challenge", "review", "calculation"} and not result.proposed_claims:
+    supported = {"challenge", "review", "calculation"}
+    if goal == "qa":
+        supported.update(("comparison", "correction"))
+    if result.artifact_type not in supported and not result.proposed_claims:
         raise ValueError("No supported structured artifact")
     if result.artifact_type == "calculation" and req.action == "CORRECT":
-        target = (ctx.judgments or {}).get(req.target_id)
+        target = ctx.judgments.records.get(req.target_id) if ctx.judgments else None
         if (req.agent_id != "role_model" or target is None or target.version != req.version
                 or target.status != "REJECTED" or _goal(target) != "calculation"):
             raise ValueError("Correction must target a rejected calculation in its current version")
+    if goal == "qa" and result.artifact_type == "correction":
+        target_id = correction_target(ctx, result)
+        target = ctx.judgments.records.get(target_id) if ctx.judgments else None
+        if (target is None or target.version != req.version or target.status != "REJECTED"
+                or not isinstance(target.content, dict) or target.content.get("kind") != "decimal_compare"):
+            raise ValueError("Correction requires a rejected decimal claim in the current version")
     ctx.results[result.result_id] = result
     ctx.result_events[result.result_id] = event.event_id
 
@@ -102,7 +119,6 @@ def _register_propositions(ctx: EvidenceContext, result: AgentResult) -> None:
         ctx.graph.add(Claim(id=rid, version=result.version, source_type=result.agent_id, source_id=result.result_id,
                             content=payload, status="PENDING", reason="Awaiting matching tool evidence",
                             dependency_ids=[], evidence_ids=[]))
-        candidates = {}
         for tool_id in result.tool_result_ids:
             trusted = ctx.receipts.get(tool_id)
             if trusted is None:
@@ -113,10 +129,7 @@ def _register_propositions(ctx: EvidenceContext, result: AgentResult) -> None:
                 continue
             relation = match_receipt(proposition, trusted.receipt, unit=trusted.capture.unit)
             if relation is not None:
-                candidates.setdefault(relation, trusted.evidence_id)
-        for polarity, eid in candidates.items():
-            if polarity not in ctx.graph.by_conclusion.get(rid, {}):
-                add_proof(ctx, rid, polarity, evidence=(eid,), rule=proposition.rule.id)
+                add_proof(ctx, rid, relation, evidence=(trusted.evidence_id,), rule=proposition.rule.id)
 
 
 def _refresh(state: DialogueState, ctx: EvidenceContext, previous: DialogueState,
@@ -136,31 +149,38 @@ def _refresh(state: DialogueState, ctx: EvidenceContext, previous: DialogueState
             challenge(ctx, result)
         elif result.artifact_type == "calculation":
             calculation(ctx, result)
+        elif state.goal == "qa" and result.artifact_type == "comparison":
+            comparison(ctx, result)
+        elif state.goal == "qa" and result.artifact_type == "correction":
+            correction(ctx, result)
         _register_propositions(ctx, result)
-    current, first = maintain(ctx.graph, ctx.version, ctx.maintenance_mode,
+    if state.goal == "qa":
+        ground_assertions(ctx)
+    judged, first = maintain(ctx.graph, ctx.version, ctx.maintenance_mode,
                               before.graph, before.version, before.judgments)
     reports = [first]
+    current = judged.records
     cards = [x for x in current.values() if x.status == "VERIFIED" and _goal(x) == "valid_pair"]
     q = ctx.aliases.get("question")
-    add_refutation = bool(cards) and q is not None and "refute" not in ctx.graph.by_conclusion.get(q, {})
+    conjecture_cards = cards if state.goal == "counterexample" and q is not None else []
     reviews = [result for result in active if result.artifact_type == "review"]
     graph_before_review = (ctx.graph.snapshot() if ctx.maintenance_mode == "incremental"
-                           and (reviews or add_refutation) else None)
+                           and (reviews or conjecture_cards) else None)
     counts_before_review = len(ctx.graph.nodes), len(ctx.graph.justifications)
     for result in reviews:
         if state.goal == "solve":
             check_calculation(ctx, result, current)
         else:
             review(ctx, result, current)
-    if add_refutation:
-        add_proof(ctx, q, "refute", dependencies=(min(x.id for x in cards),))
+    for card in conjecture_cards:
+        add_proof(ctx, q, "refute", dependencies=(card.id,))
     if counts_before_review != (len(ctx.graph.nodes), len(ctx.graph.justifications)):
-        current, second = maintain(ctx.graph, ctx.version, ctx.maintenance_mode,
-                                    graph_before_review, ctx.version, current)
+        judged, second = maintain(ctx.graph, ctx.version, ctx.maintenance_mode,
+                                    graph_before_review, ctx.version, judged)
         reports.append(second)
-    ctx.judgments = current
-    state.claims = [current[key].model_copy(deep=True) for key in sorted(current) if isinstance(current[key], Claim)]
-    state.evidence = [current[key].model_copy(deep=True) for key in sorted(current) if isinstance(current[key], Evidence)]
+        current = judged.records
+    ctx.judgments = judged
+    _publish_judgment(state, current)
     _update_work(state, ctx, current, cards, q)
     before_records = {(x.id, x.status, tuple(x.dependency_ids), tuple(x.evidence_ids))
               for x in previous.claims + previous.evidence if x.status != "PENDING" and x.source_type != "tool"}
@@ -170,6 +190,11 @@ def _refresh(state: DialogueState, ctx: EvidenceContext, previous: DialogueState
             or previous.issues != state.issues):
         state.progress.stagnant_steps = 0
     return tuple(reports)
+
+
+def _publish_judgment(state, current):
+    state.claims = [current[key].model_copy(deep=True) for key in sorted(current) if isinstance(current[key], Claim)]
+    state.evidence = [current[key].model_copy(deep=True) for key in sorted(current) if isinstance(current[key], Evidence)]
 
 
 def _goal(record):
@@ -220,19 +245,36 @@ def _update_work(state, ctx, current, cards, question):
                 work.append(_issue(ctx, "STALE", ctx.revision_target, audit.source_event_id))
             else:
                 work.append(_issue(ctx, "EXPLAIN", question, ctx.conditions["length"].source_event_id))
+    elif state.goal == "qa":
+        corrected = {node.content["corrects"] for node in current.values()
+                     if node.status == "VERIFIED" and _goal(node) == "correction"}
+        if any(node.status == "VERIFIED" and _goal(node) == "answer" for node in current.values()):
+            done.append("answer")
+        elif not any(_goal(node) == "answer" for node in current.values()):
+            work.append(_issue(ctx, "EXPLAIN", question, current[question].source_id))
     for node in state.claims:
-        if node.id == question or node.id in corrected or node.version != ctx.version:
+        if node.id == question or node.version != ctx.version:
             continue
         if isinstance(node.content, dict) and node.content.get("kind") in {"width", "area"}:
             continue  # The enclosing calculation is the actionable artifact.
         source = ctx.result_events.get(node.source_id, node.source_id)
-        if node.status in {"CONFLICT", "REJECTED"}:
+        if (node.status == "PENDING" and isinstance(node.content, dict)
+                and node.content.get("assertion") is True):
+            work.append(_issue(ctx, "CHECK", node.id, source))
+        elif node.status == "CONFLICT" or (node.status == "REJECTED" and node.id not in corrected):
             kind = "CONFLICT" if node.status == "CONFLICT" else "ERROR"
             work.append(_issue(ctx, kind, node.id, source))
         elif (node.status == "PENDING" and _goal(node) is None and node.source_id in ctx.results
               and not any(node.source_id in pending for pending in ctx.pending_by_receipt.values())):
             if isinstance(node.content, dict) and node.content.get("kind") != "challenge_attempt":
                 work.append(_issue(ctx, "CHECK", node.id, source))
+    if state.goal == "qa" and "answer" in done and not any(issue.blocking for issue in work):
+        rejected = {node.id for node in state.claims if node.version == ctx.version and node.status == "REJECTED"}
+        delivered = {current[target].content["corrects"] for node in current.values()
+                     if _goal(node) == "delivered" and node.status == "VERIFIED"
+                     for target in node.dependency_ids if _goal(current[target]) == "correction"}
+        if delivered and rejected <= delivered:
+            done.append("delivered")
     state.issues = sorted(work, key=lambda issue: issue.id)
     state.completed_subgoals = done
 
@@ -266,13 +308,19 @@ def plan_update(state: DialogueState, event: DialogueEvent, context: EvidenceCon
     try:
         if event.type == "USER_INPUT":
             content = event.payload.get("text")
-            if event.source != "student" or not isinstance(content, str) or not content.strip():
-                raise ValueError("Expected student input with a question")
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("Expected text for user input")
+            injected = event.source == "experiment" and event.payload.get("injected") is True
+            if event.source != "student" and not (updated.goal == "qa" and injected):
+                raise ValueError("Expected student input or an explicit decimal experiment input")
             requested = event.payload.get("requested_agent")
             if requested is not None and requested not in {"mischief", "clever", "role_model"}:
                 raise ValueError("Invalid requested agent")
-            if not (start_question(updated, ctx, event.event_id, content)
-                    or start_solve(updated, ctx, event.event_id, content)):
+            if updated.goal == "qa" and "question" in ctx.aliases:
+                register_assertion(ctx, event, content)
+            elif not (start_question(updated, ctx, event.event_id, content)
+                      or start_solve(updated, ctx, event.event_id, content)
+                      or start_comparison(updated, ctx, event.event_id, content)):
                 raise ValueError("Unsupported starting question")
             updated.progress.requested_agent = requested
         elif event.type == "USER_CONSTRAINT_CHANGED":
@@ -280,7 +328,7 @@ def plan_update(state: DialogueState, event: DialogueEvent, context: EvidenceCon
         elif event.type == "TOOL_RESULT":
             note = _accept_receipt(ctx, event, capture)
         elif event.type == "AGENT_RESULT":
-            _accept_result(ctx, event)
+            _accept_result(ctx, event, updated.goal)
         else:
             req = _request(ctx, event.payload.get("request_id"), event)
             if req.agent_id != event.source or not isinstance(event.payload.get("error"), str):
@@ -306,13 +354,17 @@ def plan_fixture_delivery(state: DialogueState, context: EvidenceContext, delive
     """Testing only. No production delivery event is defined by this function."""
     if not context.allow_fixture_inputs:
         raise ValueError("Fixture delivery is disabled")
-    current, _ = maintain(context.graph, state.version, context.maintenance_mode,
-                          context.graph, context.version, context.judgments)
+    judged, _ = maintain(context.graph, state.version, context.maintenance_mode,
+                         context.graph, context.version, context.judgments)
+    current = judged.records
     card = current.get(card_id)
     if (state.task_id != context.scope[1] or state.version != context.version or state.progress.stopped
-            or card is None or card.status != "VERIFIED" or _goal(card) not in {"valid_pair", "calculation"}):
+            or card is None or card.status != "VERIFIED"
+            or _goal(card) not in {"valid_pair", "calculation", "correction"}):
         raise ValueError("Fixture delivery requires a current verified artifact")
     dependencies = [card_id]
+    if _goal(card) == "correction" and any(issue.blocking for issue in state.issues):
+        raise ValueError("Fixture correction delivery requires all blocking work to be resolved")
     if _goal(card) == "calculation":
         checked = sorted(node.id for node in current.values() if node.status == "VERIFIED"
                          and _goal(node) == "checked" and card_id in node.dependency_ids)

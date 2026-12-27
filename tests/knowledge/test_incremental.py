@@ -19,12 +19,12 @@ def graph_of(arcs):
 
 class IncrementalTests(unittest.TestCase):
     def compare(self, old, new, old_version=1, new_version=1):
-        baseline = old.rejudge(old_version)
+        baseline, _ = maintain(old, old_version, "full")
         full, full_stats = maintain(new, new_version, "full", old, old_version, baseline)
         local, local_stats = maintain(new, new_version, "incremental", old, old_version, baseline)
         self.assertEqual(full, local)
         self.assertIsNone(local_stats.fallback)
-        return local, full_stats, local_stats
+        return local.records, full_stats, local_stats
 
     def test_chain_tree_diamond_and_independent_branches(self):
         for name, arcs, count in (
@@ -87,6 +87,6 @@ class IncrementalTests(unittest.TestCase):
 
     def test_incomplete_baseline_falls_back_explicitly(self):
         graph = graph_of([("root", "child")])
-        verdicts, stats = maintain(graph, 1, "incremental", graph, 1, {})
-        self.assertEqual(verdicts, graph.rejudge(1))
+        verdicts, stats = maintain(graph, 1, "incremental", graph, 1)
+        self.assertEqual(verdicts.records, graph.rejudge(1))
         self.assertIsNotNone(stats.fallback)

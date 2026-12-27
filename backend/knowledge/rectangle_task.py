@@ -6,7 +6,7 @@ from dataclasses import replace
 from backend.shared.runtime import AgentResult, DialogueEvent
 from backend.shared.state import Claim, DialogueState, Evidence
 
-from .counterexamples import _claim, _owned_receipts, _wait_for, add_proof
+from .counterexamples import _claim, _owned_receipts, _track_missing_receipts, add_proof
 from .evidence import ConditionRevision, EvidenceContext, RevisionAudit, affected_region, record_id
 from .math_claims import FROM_PERIMETER, match_receipt, parse_proposition
 
@@ -120,8 +120,7 @@ def calculation(ctx: EvidenceContext, result: AgentResult) -> None:
         ctx.graph.add(Claim(id=rid, version=result.version, source_type=result.agent_id, source_id=result.result_id,
                             content={"kind": key, "value": data[key]}, dependency_ids=[], evidence_ids=[],
                             status="PENDING", reason="Awaiting matching tool evidence"))
-    if _wait_for(ctx, result, set(result.tool_result_ids)):
-        return
+    _track_missing_receipts(ctx, result)
     for entry in _owned_receipts(ctx, result):
         width_match = match_receipt(replace(proposition, expected={"width": data["width"]}),
                                     entry.receipt, unit=entry.capture.unit)
@@ -129,17 +128,16 @@ def calculation(ctx: EvidenceContext, result: AgentResult) -> None:
             continue
         area_match = match_receipt(replace(proposition, expected={"area": data["area"]}),
                                    entry.receipt, unit=entry.capture.unit)
-        add_proof(ctx, width, width_match, dependencies=(*condition_ids, ctx.rule_nodes["width"]),
+        add_proof(ctx, width, width_match, dependencies=(ctx.rule_nodes["width"],), conditions=condition_ids,
                   evidence=(entry.evidence_id,), rule=FROM_PERIMETER.id)
         if width_match == area_match == "support":
-            add_proof(ctx, area, "support", dependencies=(width, condition_ids[0], ctx.rule_nodes["area"]),
+            add_proof(ctx, area, "support", dependencies=(width, ctx.rule_nodes["area"]), conditions=(condition_ids[0],),
                       evidence=(entry.evidence_id,))
             add_proof(ctx, root, "support", dependencies=(width, area))
         else:
             if area_match == "refute":
-                add_proof(ctx, area, "refute", dependencies=condition_ids, evidence=(entry.evidence_id,))
-            add_proof(ctx, root, "refute", dependencies=condition_ids, evidence=(entry.evidence_id,))
-        break
+                add_proof(ctx, area, "refute", conditions=condition_ids, evidence=(entry.evidence_id,))
+            add_proof(ctx, root, "refute", conditions=condition_ids, evidence=(entry.evidence_id,))
 
 
 def check_calculation(ctx: EvidenceContext, result: AgentResult, current: dict) -> None:
@@ -156,10 +154,11 @@ def check_calculation(ctx: EvidenceContext, result: AgentResult, current: dict) 
             or node.content.get("goal_key") != "calculation"):
         raise ValueError("Review must target its own calculation request")
     rid = _claim(ctx, result, {"goal_key": "checked", "target_id": target})
-    if _wait_for(ctx, result, set(result.tool_result_ids)) or node.status != "VERIFIED":
+    _track_missing_receipts(ctx, result)
+    if node.status != "VERIFIED":
         return
     p = parse_proposition({k: v for k, v in node.content.items() if k not in {"goal_key", "corrects"}})
     for entry in _owned_receipts(ctx, result):
         if match_receipt(p, entry.receipt, unit=entry.capture.unit) == "support":
-            add_proof(ctx, rid, "support", dependencies=(target,), evidence=(entry.evidence_id,), rule=p.rule.id)
-            break
+            add_proof(ctx, rid, "support", dependencies=(target,), evidence=(entry.evidence_id,),
+                      rule=p.rule.id, independent_of=target)

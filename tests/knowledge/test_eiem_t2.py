@@ -161,6 +161,8 @@ class T2ReplayTests(unittest.TestCase):
             row["tool_result_id"] += "-other"
         r.apply(other)
         self.assertEqual(r.record("other-card").status, "VERIFIED")
+        qid = r.known_id("q")
+        self.assertEqual(r.context.judgments.arguments[qid].live_refutation_count, 2)
         bad_review = r.get_event("a2r")
         bad_review.payload["artifact"]["target_id"] = "other-card"
         self.assertEqual(r.apply(bad_review).disposition, "invalid")
@@ -169,6 +171,13 @@ class T2ReplayTests(unittest.TestCase):
         r.commit(plan_fixture_delivery(r.state, r.context, "wrong-card-delivery", r.known_id("other-card")))
         self.assert_control(r, "CONTINUE")
         self.assertIsNotNone(r.record("review"))
+
+        r.context.revoked_requests.add("r2-other")
+        r.play("d2")
+        self.assertEqual(r.record("other-card").status, "INVALIDATED")
+        self.assertEqual(r.record("q").status, "REJECTED")
+        self.assertEqual(r.context.judgments.arguments[qid].live_refutation_count, 1)
+        self.assert_control(r, "COMPLETED")
 
     def test_adapter_uses_existing_two_argument_signature(self):
         r = Replay()

@@ -63,10 +63,36 @@ class Justification:
     dependencies: tuple[str, ...] = ()
     evidence: tuple[str, ...] = ()
     rule_id: str | None = None
+    conditions: tuple[str, ...] = ()
+    independent_of: str | None = None
 
     @property
     def premises(self) -> frozenset[str]:
-        return frozenset((*self.dependencies, *self.evidence))
+        return frozenset((*self.dependencies, *self.evidence, *self.conditions))
+
+
+@dataclass(frozen=True)
+class LiveArguments:
+    """Representative proof IDs for distinct live bases, plus the selected provenance."""
+
+    support: frozenset[str] = frozenset()
+    refutations: frozenset[str] = frozenset()
+    tool_calls: frozenset[str] = frozenset()
+    roots: frozenset[str] = frozenset()
+
+    @property
+    def live_support_count(self) -> int:
+        return len(self.support)
+
+    @property
+    def live_refutation_count(self) -> int:
+        return len(self.refutations)
+
+
+@dataclass
+class Judgment:
+    records: dict[str, Record] = field(default_factory=dict)
+    arguments: dict[str, LiveArguments] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -82,6 +108,7 @@ class MaintenanceStats:
     search: VisitCounts = VisitCounts()
     rejudged: VisitCounts = VisitCounts()
     fallback: str | None = None
+    count_changes: int = 0
 
 
 @dataclass(frozen=True)
@@ -97,7 +124,7 @@ class RevisionAudit:
 class EvidenceGraph:
     nodes: dict[str, Record] = field(default_factory=dict)
     justifications: dict[str, Justification] = field(default_factory=dict)
-    by_conclusion: dict[str, dict[Polarity, str]] = field(default_factory=dict)
+    by_conclusion: dict[str, set[str]] = field(default_factory=dict)
     by_premise: dict[str, set[str]] = field(default_factory=dict)
     withdrawn: set[str] = field(default_factory=set)
     archived_justifications: dict[str, Justification] = field(default_factory=dict)
@@ -123,11 +150,10 @@ class EvidenceGraph:
             return
         if proof.conclusion not in self.nodes or proof.premises - self.nodes.keys():
             raise ValueError("Unknown conclusion or premise")
+        if proof.independent_of is not None and proof.independent_of not in proof.dependencies:
+            raise ValueError("Independent review must depend on its reviewed artifact")
         if not proof.premises:
             raise ValueError("A justification requires at least one premise")
-        slots = self.by_conclusion.get(proof.conclusion, {})
-        if proof.polarity in slots:
-            raise ValueError("Only one justification per polarity is active")
         queue = [proof.conclusion]
         visited = set()
         while queue:
@@ -139,7 +165,7 @@ class EvidenceGraph:
             visited.add(node)
             queue.extend(self.justifications[key].conclusion for key in self.by_premise.get(node, ()))
         self.justifications[proof.id] = proof
-        self.by_conclusion.setdefault(proof.conclusion, {})[proof.polarity] = proof.id
+        self.by_conclusion.setdefault(proof.conclusion, set()).add(proof.id)
         for node in proof.premises:
             self.by_premise.setdefault(node, set()).add(proof.id)
 
@@ -147,7 +173,7 @@ class EvidenceGraph:
         proof = self.justifications.pop(proof_id)
         self.archived_justifications[proof_id] = proof
         slots = self.by_conclusion[proof.conclusion]
-        del slots[proof.polarity]
+        slots.remove(proof_id)
         if not slots:
             del self.by_conclusion[proof.conclusion]
         for premise in proof.premises:
@@ -157,16 +183,16 @@ class EvidenceGraph:
                 del self.by_premise[premise]
 
     def rejudge(self, version: int) -> dict[str, Record]:
-        """Visit every node and every justification edge, prerequisites first."""
-        evaluated, _ = self._rejudge_nodes(self.nodes.keys(), version, {})
-        return evaluated
+        """Full public verdicts without a prior judgment."""
+        evaluated, _ = self._rejudge_nodes(self.nodes.keys(), version, Judgment())
+        return evaluated.records
 
-    def _rejudge_nodes(self, region, version: int, retained: dict[str, Record]):
+    def _rejudge_nodes(self, region, version: int, retained: Judgment) -> tuple[Judgment, VisitCounts]:
         waiting = dict.fromkeys(region, 0)
         successors = defaultdict(list)
         proof_count = edge_count = 0
         for node in waiting:
-            for pid in self.by_conclusion.get(node, {}).values():
+            for pid in self.by_conclusion.get(node, ()):
                 proof_count += 1
                 for premise in self.justifications[pid].premises:
                     edge_count += 1
@@ -174,18 +200,19 @@ class EvidenceGraph:
                         waiting[node] += 1
                         successors[premise].append(node)
         ready = deque(key for key, count in waiting.items() if not count)
-        evaluated = retained.copy()
+        evaluated = Judgment(retained.records.copy(), retained.arguments.copy())
         visited = 0
         while ready:
             key = ready.popleft()
             visited += 1
             record = self.nodes[key]
-            live = {
-                polarity: self.justifications[pid]
-                for polarity, pid in self.by_conclusion.get(key, {}).items()
-                if all(evaluated[p].status == "VERIFIED" for p in self.justifications[pid].premises)
-            }
-            evaluated[key] = _project(record, version, live, key in self.by_conclusion, key in self.withdrawn)
+            in_scope = record.version == version and record.status != "INVALIDATED" and key not in self.withdrawn
+            live = LiveArguments()
+            if in_scope:
+                live = self._live_arguments(record, evaluated)
+            selected = self.justifications[min(live.support)] if live.support else None
+            evaluated.records[key] = _project(record, live, selected, key in self.by_conclusion, in_scope)
+            evaluated.arguments[key] = live
             for dependent in successors[key]:
                 waiting[dependent] -= 1
                 if not waiting[dependent]:
@@ -194,12 +221,46 @@ class EvidenceGraph:
             raise ValueError("Cyclic evidence graph")
         return evaluated, VisitCounts(visited, proof_count, edge_count)
 
+    def _live_arguments(self, record: Record, evaluated: Judgment) -> LiveArguments:
+        proofs = self.by_conclusion.get(record.id)
+        if not proofs:
+            if record.status != "VERIFIED":
+                return LiveArguments()
+            calls, roots = _own_basis(record)
+            return LiveArguments(tool_calls=calls, roots=roots)
+
+        # A wrapper changes the basis only if it adds a necessary source.
+        groups = {"support": {}, "refute": {}}
+        for pid in proofs:
+            proof = self.justifications[pid]
+            if not all(evaluated.records[p].status == "VERIFIED" for p in proof.premises):
+                continue
+            if proof.independent_of is not None:
+                reviewed = evaluated.arguments[proof.independent_of].tool_calls
+                review_calls = frozenset().union(*(evaluated.arguments[e].tool_calls for e in proof.evidence))
+                if not (review_calls - reviewed):
+                    continue
+            calls, roots = _own_basis(record)
+            premises = [evaluated.arguments[p] for p in proof.premises]
+            calls = calls.union(*(p.tool_calls for p in premises))
+            roots = roots.union(*(p.roots for p in premises))
+            basis = calls, roots
+            candidates = groups[proof.polarity]
+            candidates[basis] = min(pid, candidates.get(basis, pid))
+        support = frozenset(groups["support"].values())
+        refutations = frozenset(groups["refute"].values())
+        if support and not refutations:
+            selected = min(support)
+            calls, roots = next(basis for basis, pid in groups["support"].items() if pid == selected)
+            return LiveArguments(support, refutations, calls, roots)
+        return LiveArguments(support, refutations)
+
     def snapshot(self) -> "EvidenceGraph":
         """Read-only comparison view. Registered records and proofs are never edited in place."""
         return EvidenceGraph(self.nodes.copy(), self.justifications.copy(),
                              {key: slots.copy() for key, slots in self.by_conclusion.items()},
                              {key: edges.copy() for key, edges in self.by_premise.items()},
-                             self.withdrawn.copy())
+                             self.withdrawn.copy(), self.archived_justifications.copy())
 
 
 def affected_region(before: EvidenceGraph, after: EvidenceGraph,
@@ -214,23 +275,16 @@ def affected_region(before: EvidenceGraph, after: EvidenceGraph,
         users = before.by_premise.get(node, set()) | after.by_premise.get(node, set())
         edges += len(users)
         for pid in users:
-            proof = after.justifications.get(pid) or before.justifications[pid]
             proofs.add(pid)
-            if proof.conclusion not in seen:
-                seen.add(proof.conclusion)
-                queue.append(proof.conclusion)
+            for justification in (before.justifications.get(pid), after.justifications.get(pid)):
+                if justification is not None and justification.conclusion not in seen:
+                    seen.add(justification.conclusion)
+                    queue.append(justification.conclusion)
     return seen, VisitCounts(len(seen), len(proofs), edges)
 
 
-def maintain(graph: EvidenceGraph, version: int, mode: MaintenanceMode,
-             before: EvidenceGraph | None = None, before_version: int | None = None,
-             previous: dict[str, Record] | None = None) -> tuple[dict[str, Record], MaintenanceStats]:
-    if mode == "full":
-        result, work = graph._rejudge_nodes(graph.nodes, version, {})
-        return result, MaintenanceStats("full", rejudged=work)
-    if before is None or previous is None or before_version is None or previous.keys() != before.nodes.keys():
-        result, work = graph._rejudge_nodes(graph.nodes, version, {})
-        return result, MaintenanceStats("incremental", rejudged=work, fallback="No complete prior judgment")
+def _affected_seeds(before: EvidenceGraph, graph: EvidenceGraph,
+                    before_version: int, version: int) -> set[str]:
     seeds = {key for key in before.nodes.keys() | graph.nodes.keys()
              if before.nodes.get(key) != graph.nodes.get(key)}
     seeds.update(before.withdrawn ^ graph.withdrawn)
@@ -240,25 +294,61 @@ def maintain(graph: EvidenceGraph, version: int, mode: MaintenanceMode,
             seeds.update(proof.conclusion for proof in (old, new) if proof is not None)
     if before_version != version:
         seeds.update(key for key, node in graph.nodes.items() if node.version in (before_version, version))
-    region, search = affected_region(before, graph, seeds)
-    retained = {key: previous[key] for key in graph.nodes.keys() - region}
-    result, work = graph._rejudge_nodes(region & graph.nodes.keys(), version, retained)
-    return result, MaintenanceStats("incremental", search, work)
+    return seeds
 
 
-def _project(record: Record, version: int, live: dict[Polarity, Justification],
-             has_proof: bool, withdrawn: bool) -> Record:
+def maintain(graph: EvidenceGraph, version: int, mode: MaintenanceMode,
+             before: EvidenceGraph | None = None, before_version: int | None = None,
+             previous: Judgment | None = None) -> tuple[Judgment, MaintenanceStats]:
+    complete = (before is not None and previous is not None and before_version is not None
+                and previous.records.keys() == before.nodes.keys()
+                and previous.arguments.keys() == before.nodes.keys())
+    fallback = None
+    search = VisitCounts()
+    if mode == "full" or not complete:
+        if mode == "incremental":
+            fallback = "No complete prior judgment"
+        region = graph.nodes.keys()
+        retained = Judgment()
+    else:
+        seeds = _affected_seeds(before, graph, before_version, version)
+        affected, search = affected_region(before, graph, seeds)
+        region = affected & graph.nodes.keys()
+        unchanged = graph.nodes.keys() - region
+        retained = Judgment({key: previous.records[key] for key in unchanged},
+                            {key: previous.arguments[key] for key in unchanged})
+    result, work = graph._rejudge_nodes(region, version, retained)
+    prior = previous.arguments if previous is not None else {}
+    empty = LiveArguments()
+    count_changes = 0
+    for key in region | (prior.keys() - graph.nodes.keys()):
+        old, new = prior.get(key, empty), result.arguments.get(key, empty)
+        count_changes += int(old.live_support_count != new.live_support_count)
+        count_changes += int(old.live_refutation_count != new.live_refutation_count)
+    return result, MaintenanceStats(mode, search, work, fallback, count_changes)
+
+
+def _own_basis(record: Record) -> tuple[frozenset[str], frozenset[str]]:
+    if record.source_type == "tool":
+        call = record.content.get("call_id") if isinstance(record.content, dict) else None
+        return frozenset((call or record.source_id,)), frozenset()
+    roots = frozenset((record.id,)) if record.status == "VERIFIED" else frozenset()
+    return frozenset(), roots
+
+
+def _project(record: Record, live: LiveArguments, selected: Justification | None,
+             has_proof: bool, in_scope: bool) -> Record:
     record = record.model_copy(deep=True)
-    if record.version != version or record.status == "INVALIDATED" or withdrawn:
+    if not in_scope:
         return record.model_copy(update={"status": "INVALIDATED", "reason": "Outside current proof scope"})
-    if len(live) == 2:
-        return record.model_copy(update={"status": "CONFLICT", "reason": "Applicable support and refutation"})
-    if "refute" in live:
+    if live.refutations:
+        if live.support:
+            return record.model_copy(update={"status": "CONFLICT", "reason": "Applicable support and refutation"})
         return record.model_copy(update={"status": "REJECTED", "reason": "Refuted by matching evidence"})
-    if "support" in live:
-        proof = live["support"]
+    if selected is not None:
+        dependencies = sorted(set(selected.dependencies) | set(selected.conditions))
         return record.model_copy(update={"status": "VERIFIED", "reason": "Supported by matching evidence",
-                                         "dependency_ids": list(proof.dependencies), "evidence_ids": list(proof.evidence)})
+                                         "dependency_ids": dependencies, "evidence_ids": list(selected.evidence)})
     if has_proof:
         return record.model_copy(update={"status": "PENDING", "reason": "A necessary premise is unavailable"})
     return record
@@ -288,7 +378,7 @@ class EvidenceContext:
     aliases: dict[str, str] = field(default_factory=dict)
     allow_fixture_inputs: bool = False
     maintenance_mode: MaintenanceMode = "incremental"
-    judgments: dict[str, Record] | None = None
+    judgments: Judgment | None = None
 
 
 @dataclass(frozen=True)

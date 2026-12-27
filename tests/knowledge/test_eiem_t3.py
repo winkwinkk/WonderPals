@@ -185,7 +185,7 @@ class T3Tests(unittest.TestCase):
         self.apply(artifact("corrected", correction, "calculation", fixed, "fix-tool"), "buffered")
         self.assertEqual([issue.kind for issue in self.delta.state.issues], ["ERROR"])
         self.apply(receipt("fix-tool", correction, 6, 20, 4, 24))
-        self.assertEqual(self.delta.context.judgments[target].status, "REJECTED")
+        self.assertEqual(self.delta.context.judgments.records[target].status, "REJECTED")
         self.assertEqual([issue.kind for issue in self.delta.state.issues], ["CHECK"])
         corrected = self.delta.context.aliases["corrected"]
         self.assert_decision("role_model", "VERIFY", corrected)
