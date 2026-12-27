@@ -1,7 +1,7 @@
 import unittest
 from decimal import Decimal, localcontext
 
-from backend.math_mcp.decimal_math import compare_decimal
+from backend.math_mcp.decimal_math import compare_decimal, equivalent_decimal
 
 
 class CompareDecimalTests(unittest.TestCase):
@@ -101,3 +101,33 @@ class CompareDecimalTests(unittest.TestCase):
                     compare_decimal(value, "0")
                 with self.assertRaisesRegex(ValueError, r"^right\b"):
                     compare_decimal("0", value)
+
+
+class EquivalentDecimalTests(unittest.TestCase):
+    def test_equivalent_representations_in_both_orders(self):
+        for left, right in (
+            ("0.4", "0.40"), ("2.3", "2.300"), ("2", "2.000"),
+            ("0", "0.000"), ("02.3", "2.30"),
+        ):
+            with self.subTest(left=left, right=right):
+                self.assertIs(equivalent_decimal(left, right), True)
+                self.assertIs(equivalent_decimal(right, left), True)
+
+    def test_different_values_in_both_orders(self):
+        self.assertIs(equivalent_decimal("0.35", "0.4"), False)
+        self.assertIs(equivalent_decimal("0.4", "0.35"), False)
+
+    def test_high_precision_equality_and_inequality(self):
+        prefix = "0." + "0" * 60
+        value = prefix + "1"
+        self.assertIs(equivalent_decimal(value, value + "0"), True)
+        self.assertIs(equivalent_decimal(value, prefix + "2"), False)
+
+    def test_inherits_validation_on_either_side(self):
+        for value, error in ((None, TypeError), (True, TypeError),
+                             ("1e2", ValueError), ("-1", ValueError)):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(error, r"^left\b"):
+                    equivalent_decimal(value, "0")
+                with self.assertRaisesRegex(error, r"^right\b"):
+                    equivalent_decimal("0", value)

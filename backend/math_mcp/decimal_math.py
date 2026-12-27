@@ -24,3 +24,11 @@ def compare_decimal(left: str, right: str) -> int:
     if left_decimal > right_decimal:
         return 1
     return 0
+
+
+def equivalent_decimal(left: str, right: str) -> bool:
+    """Return whether two strings represent the same non-negative decimal.
+
+    Input validation and exceptions follow compare_decimal.
+    """
+    return compare_decimal(left, right) == 0
