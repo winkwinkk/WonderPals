@@ -1,0 +1,576 @@
+{
+  "requests": [
+    {
+      "request_id": "r2-ch",
+      "agent_id": "mischief",
+      "action": "CHALLENGE",
+      "target_id": "q",
+      "version": 1,
+      "discarded": false
+    },
+    {
+      "request_id": "r2-rv",
+      "agent_id": "role_model",
+      "action": "VERIFY",
+      "target_id": "k",
+      "version": 1,
+      "discarded": false
+    }
+  ],
+  "steps": [
+    {
+      "event": {
+        "event_id": "u2",
+        "run_id": "r2",
+        "task_id": "t2",
+        "version": 1,
+        "type": "USER_INPUT",
+        "source": "student",
+        "payload": {
+          "text": "周长为16的长方形面积一定相同吗？请举例并复核。"
+        },
+        "related_ids": []
+      },
+      "expect": [
+        "accepted",
+        1,
+        [],
+        [
+          [
+            "CHALLENGE",
+            "q",
+            true
+          ]
+        ],
+        [
+          [
+            "p",
+            "VERIFIED",
+            [],
+            []
+          ],
+          [
+            "q",
+            "PENDING",
+            [
+              "p"
+            ],
+            []
+          ]
+        ],
+        [
+          "CONTINUE",
+          "mischief",
+          "CHALLENGE",
+          "q"
+        ]
+      ]
+    },
+    {
+      "event": {
+        "event_id": "a2",
+        "run_id": "r2",
+        "task_id": "t2",
+        "version": 1,
+        "type": "AGENT_RESULT",
+        "source": "mischief",
+        "payload": {
+          "result_id": "k",
+          "request_id": "r2-ch",
+          "agent_id": "mischief",
+          "version": 1,
+          "artifact_type": "challenge",
+          "artifact": {
+            "proposition": "同周长的长方形面积一定相同",
+            "constraints": {
+              "perimeter": 16
+            },
+            "candidates": [
+              {
+                "length": 5,
+                "width": 3,
+                "perimeter": 16,
+                "area": 15,
+                "tool_result_id": "m1"
+              },
+              {
+                "length": 6,
+                "width": 2,
+                "perimeter": 16,
+                "area": 12,
+                "tool_result_id": "m2"
+              }
+            ],
+            "references": [
+              "m1",
+              "m2",
+              "ct"
+            ],
+            "conclusion": "两组面积分别是15和12，猜想不成立。",
+            "pending_checks": [
+              "独立核验同一张卡"
+            ],
+            "collaboration_request": "请复核这张挑战卡。"
+          },
+          "proposed_claims": [],
+          "references": [
+            "m1",
+            "m2",
+            "ct"
+          ],
+          "collaboration_request": {
+            "kind": "PEER_REVIEW"
+          },
+          "tool_result_ids": [
+            "m1",
+            "m2",
+            "ct"
+          ],
+          "error": null,
+          "decision": {
+            "agent_id": "mischief",
+            "action": "CHALLENGE",
+            "target_id": "q",
+            "trigger_ids": [],
+            "reason": "fixture",
+            "version": 1
+          }
+        },
+        "related_ids": [
+          "q"
+        ]
+      },
+      "expect": [
+        "buffered",
+        1,
+        [],
+        [],
+        [
+          [
+            "k",
+            "PENDING",
+            [
+              "p"
+            ],
+            []
+          ]
+        ],
+        [
+          "CONTINUE",
+          null,
+          "NO_CANDIDATE",
+          null
+        ]
+      ]
+    },
+    {
+      "event": {
+        "event_id": "tm1",
+        "run_id": "r2",
+        "task_id": "t2",
+        "version": 1,
+        "type": "TOOL_RESULT",
+        "source": "runtime",
+        "payload": {
+          "capture": "mock",
+          "is_error": false,
+          "receipt": {
+            "tool_result_id": "m1",
+            "request_id": "r2-ch",
+            "tool_name": "rectangle_metrics",
+            "arguments": {
+              "length": 5,
+              "width": 3
+            },
+            "result": {
+              "length": 5,
+              "width": 3,
+              "perimeter": 16,
+              "area": 15
+            },
+            "error": null,
+            "source_event_id": "tm1"
+          }
+        },
+        "related_ids": [
+          "r2-ch"
+        ]
+      },
+      "expect": [
+        "accepted",
+        1,
+        [],
+        [],
+        [
+          [
+            "m1",
+            "VERIFIED",
+            [],
+            []
+          ]
+        ],
+        [
+          "CONTINUE",
+          null,
+          "NO_CANDIDATE",
+          null
+        ]
+      ]
+    },
+    {
+      "event": {
+        "event_id": "tm2",
+        "run_id": "r2",
+        "task_id": "t2",
+        "version": 1,
+        "type": "TOOL_RESULT",
+        "source": "runtime",
+        "payload": {
+          "capture": "mock",
+          "is_error": false,
+          "receipt": {
+            "tool_result_id": "m2",
+            "request_id": "r2-ch",
+            "tool_name": "rectangle_metrics",
+            "arguments": {
+              "length": 6,
+              "width": 2
+            },
+            "result": {
+              "length": 6,
+              "width": 2,
+              "perimeter": 16,
+              "area": 12
+            },
+            "error": null,
+            "source_event_id": "tm2"
+          }
+        },
+        "related_ids": [
+          "r2-ch"
+        ]
+      },
+      "expect": [
+        "accepted",
+        1,
+        [],
+        [],
+        [
+          [
+            "m2",
+            "VERIFIED",
+            [],
+            []
+          ]
+        ],
+        [
+          "CONTINUE",
+          null,
+          "NO_CANDIDATE",
+          null
+        ]
+      ]
+    },
+    {
+      "event": {
+        "event_id": "tct",
+        "run_id": "r2",
+        "task_id": "t2",
+        "version": 1,
+        "type": "TOOL_RESULT",
+        "source": "runtime",
+        "payload": {
+          "capture": "mock",
+          "is_error": false,
+          "receipt": {
+            "tool_result_id": "ct",
+            "request_id": "r2-ch",
+            "tool_name": "verify_same_perimeter_counterexample",
+            "arguments": {
+              "first_length": 5,
+              "first_width": 3,
+              "second_length": 6,
+              "second_width": 2,
+              "target_perimeter": 16
+            },
+            "result": {
+              "first": {
+                "length": 5,
+                "width": 3,
+                "perimeter": 16,
+                "area": 15
+              },
+              "second": {
+                "length": 6,
+                "width": 2,
+                "perimeter": 16,
+                "area": 12
+              },
+              "target_perimeter": 16,
+              "matches_target_perimeter": true,
+              "areas_differ": true,
+              "is_counterexample": true,
+              "reason": "different_areas"
+            },
+            "error": null,
+            "source_event_id": "tct"
+          }
+        },
+        "related_ids": [
+          "r2-ch"
+        ]
+      },
+      "expect": [
+        "accepted",
+        1,
+        [
+          "valid_pair"
+        ],
+        [
+          [
+            "PEER_REVIEW",
+            "k",
+            true
+          ]
+        ],
+        [
+          [
+            "ct",
+            "VERIFIED",
+            [
+              "p"
+            ],
+            []
+          ],
+          [
+            "k",
+            "VERIFIED",
+            [
+              "p"
+            ],
+            [
+              "m1",
+              "m2",
+              "ct"
+            ]
+          ],
+          [
+            "q",
+            "REJECTED",
+            [
+              "p"
+            ],
+            []
+          ]
+        ],
+        [
+          "CONTINUE",
+          "role_model",
+          "VERIFY",
+          "k"
+        ]
+      ]
+    },
+    {
+      "event": {
+        "event_id": "trv",
+        "run_id": "r2",
+        "task_id": "t2",
+        "version": 1,
+        "type": "TOOL_RESULT",
+        "source": "runtime",
+        "payload": {
+          "capture": "mock",
+          "is_error": false,
+          "receipt": {
+            "tool_result_id": "rv",
+            "request_id": "r2-rv",
+            "tool_name": "verify_same_perimeter_counterexample",
+            "arguments": {
+              "first_length": 5,
+              "first_width": 3,
+              "second_length": 6,
+              "second_width": 2,
+              "target_perimeter": 16
+            },
+            "result": {
+              "first": {
+                "length": 5,
+                "width": 3,
+                "perimeter": 16,
+                "area": 15
+              },
+              "second": {
+                "length": 6,
+                "width": 2,
+                "perimeter": 16,
+                "area": 12
+              },
+              "target_perimeter": 16,
+              "matches_target_perimeter": true,
+              "areas_differ": true,
+              "is_counterexample": true,
+              "reason": "different_areas"
+            },
+            "error": null,
+            "source_event_id": "trv"
+          }
+        },
+        "related_ids": [
+          "r2-rv"
+        ]
+      },
+      "expect": [
+        "accepted",
+        1,
+        [
+          "valid_pair"
+        ],
+        [
+          [
+            "PEER_REVIEW",
+            "k",
+            true
+          ]
+        ],
+        [
+          [
+            "rv",
+            "VERIFIED",
+            [
+              "p"
+            ],
+            []
+          ]
+        ],
+        [
+          "CONTINUE",
+          "role_model",
+          "VERIFY",
+          "k"
+        ]
+      ]
+    },
+    {
+      "event": {
+        "event_id": "a2r",
+        "run_id": "r2",
+        "task_id": "t2",
+        "version": 1,
+        "type": "AGENT_RESULT",
+        "source": "role_model",
+        "payload": {
+          "result_id": "review",
+          "request_id": "r2-rv",
+          "agent_id": "role_model",
+          "version": 1,
+          "artifact_type": "review",
+          "artifact": {
+            "target_id": "k",
+            "verdict": "confirmed"
+          },
+          "proposed_claims": [],
+          "references": [
+            "k"
+          ],
+          "collaboration_request": null,
+          "tool_result_ids": [
+            "rv"
+          ],
+          "error": null,
+          "decision": {
+            "agent_id": "role_model",
+            "action": "VERIFY",
+            "target_id": "k",
+            "trigger_ids": [],
+            "reason": "fixture",
+            "version": 1
+          }
+        },
+        "related_ids": [
+          "k"
+        ]
+      },
+      "expect": [
+        "accepted",
+        1,
+        [
+          "valid_pair",
+          "peer_review"
+        ],
+        [],
+        [
+          [
+            "review",
+            "VERIFIED",
+            [
+              "k"
+            ],
+            [
+              "rv"
+            ]
+          ]
+        ],
+        [
+          "CONTINUE",
+          null,
+          "NO_CANDIDATE",
+          null
+        ]
+      ]
+    },
+    {
+      "fixture_delivery": {
+        "id": "d2",
+        "target": "k",
+        "version": 1
+      },
+      "expect": [
+        "accepted",
+        1,
+        [
+          "valid_pair",
+          "peer_review",
+          "delivered"
+        ],
+        [],
+        [
+          [
+            "d2",
+            "VERIFIED",
+            [
+              "k"
+            ],
+            []
+          ]
+        ],
+        [
+          "COMPLETED",
+          null,
+          null,
+          null
+        ]
+      ]
+    }
+  ],
+  "initial_state": {
+    "task_id": "t2",
+    "version": 1,
+    "goal": "unset",
+    "constraints": {},
+    "claims": [],
+    "evidence": [],
+    "issues": [],
+    "completed_subgoals": [],
+    "progress": {
+      "steps": 0,
+      "stagnant_steps": 0,
+      "stopped": false,
+      "requested_agent": null
+    },
+    "budget": {
+      "max_steps": 12
+    }
+  },
+  "simulated": true
+}

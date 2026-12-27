@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="485" viewBox="0 0 880 485">
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#243041">
+<text x="76" y="28" font-size="20" font-weight="600">EIEM update latency by affected share</text>
+<line x1="76" x2="806" y1="405.0" y2="405.0" stroke="#e1e5eb"/>
+<text x="65" y="409.0" text-anchor="end">0.00×</text>
+<text x="76.0" y="428.0" text-anchor="middle">0%</text>
+<line x1="76" x2="806" y1="334.0" y2="334.0" stroke="#e1e5eb"/>
+<text x="65" y="338.0" text-anchor="end">0.42×</text>
+<text x="222.0" y="428.0" text-anchor="middle">20%</text>
+<line x1="76" x2="806" y1="263.0" y2="263.0" stroke="#e1e5eb"/>
+<text x="65" y="267.0" text-anchor="end">0.84×</text>
+<text x="368.0" y="428.0" text-anchor="middle">40%</text>
+<line x1="76" x2="806" y1="191.99999999999997" y2="191.99999999999997" stroke="#e1e5eb"/>
+<text x="65" y="195.99999999999997" text-anchor="end">1.26×</text>
+<text x="514.0" y="428.0" text-anchor="middle">60%</text>
+<line x1="76" x2="806" y1="120.99999999999999" y2="120.99999999999999" stroke="#e1e5eb"/>
+<text x="65" y="124.99999999999999" text-anchor="end">1.67×</text>
+<text x="660.0" y="428.0" text-anchor="middle">80%</text>
+<line x1="76" x2="806" y1="50.0" y2="50.0" stroke="#e1e5eb"/>
+<text x="65" y="54.0" text-anchor="end">2.09×</text>
+<text x="806.0" y="428.0" text-anchor="middle">100%</text>
+<line x1="76" x2="806" y1="235.38746387283237" y2="235.38746387283237" stroke="#555" stroke-dasharray="5 4"/>
+<circle cx="119.80" cy="228.61" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=50 / withdraw: 1.04x</title></circle>
+<circle cx="806.00" cy="242.58" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=50 / withdraw: 0.96x</title></circle>
+<circle cx="112.50" cy="211.04" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=500 / withdraw: 1.14x</title></circle>
+<circle cx="806.00" cy="234.71" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=500 / withdraw: 1.00x</title></circle>
+<circle cx="119.80" cy="224.08" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=50 / withdraw: 1.07x</title></circle>
+<circle cx="806.00" cy="217.69" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=50 / withdraw: 1.10x</title></circle>
+<circle cx="121.26" cy="203.88" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=500 / withdraw: 1.19x</title></circle>
+<circle cx="806.00" cy="206.08" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=500 / withdraw: 1.17x</title></circle>
+<circle cx="119.80" cy="121.70" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=50 / withdraw: 1.67x</title></circle>
+<circle cx="806.00" cy="252.42" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=50 / withdraw: 0.90x</title></circle>
+<circle cx="111.04" cy="202.06" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=500 / withdraw: 1.20x</title></circle>
+<circle cx="806.00" cy="200.57" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=500 / withdraw: 1.21x</title></circle>
+<circle cx="90.60" cy="163.22" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=50 / withdraw: 1.43x</title></circle>
+<circle cx="806.00" cy="238.12" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=50 / withdraw: 0.98x</title></circle>
+<circle cx="77.46" cy="190.55" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=500 / withdraw: 1.26x</title></circle>
+<circle cx="806.00" cy="268.88" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=500 / withdraw: 0.80x</title></circle>
+<circle cx="119.80" cy="82.27" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=50 / withdraw: 1.90x</title></circle>
+<circle cx="368.00" cy="185.38" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=50 / withdraw: 1.29x</title></circle>
+<circle cx="105.20" cy="231.99" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=500 / withdraw: 1.02x</title></circle>
+<circle cx="105.20" cy="193.92" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=500 / withdraw: 1.24x</title></circle>
+<circle cx="119.80" cy="209.23" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=50 / withdraw: 1.15x</title></circle>
+<circle cx="703.80" cy="232.90" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=50 / withdraw: 1.01x</title></circle>
+<circle cx="112.50" cy="199.06" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / withdraw: 1.21x</title></circle>
+<circle cx="795.78" cy="219.47" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / withdraw: 1.09x</title></circle>
+<circle cx="119.80" cy="153.69" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=50 / withdraw: 1.48x</title></circle>
+<circle cx="703.80" cy="95.00" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=50 / withdraw: 1.83x</title></circle>
+<circle cx="112.50" cy="201.57" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=500 / withdraw: 1.20x</title></circle>
+<circle cx="795.78" cy="211.58" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=500 / withdraw: 1.14x</title></circle>
+<text x="440" y="454" text-anchor="middle">Actual affected share · y = Full median / Incremental median</text>
+<circle cx="76" cy="475" r="4" fill="#2541b2"/><text x="84" y="479">chain</text>
+<circle cx="184" cy="475" r="4" fill="#1f7a46"/><text x="192" y="479">tree</text>
+<circle cx="292" cy="475" r="4" fill="#73358d"/><text x="300" y="479">diamond</text>
+<circle cx="400" cy="475" r="4" fill="#bc4c00"/><text x="408" y="479">fanout</text>
+<circle cx="508" cy="475" r="4" fill="#008289"/><text x="516" y="479">components</text>
+<circle cx="616" cy="475" r="4" fill="#a11c46"/><text x="624" y="479">multi</text>
+<circle cx="724" cy="475" r="4" fill="#596579"/><text x="732" y="479">conflict</text>
+</g>
+</svg>

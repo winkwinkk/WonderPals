@@ -1,0 +1,58 @@
+{
+  "python": "3.13.2",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+  "cpu_count": 22,
+  "process_cpu_count": 22,
+  "dependencies": {
+    "mcp": "1.30.0",
+    "pydantic": "2.14.4",
+    "anyio": "4.16.0"
+  },
+  "clock": {
+    "implementation": "QueryPerformanceCounter()",
+    "monotonic": true,
+    "adjustable": false,
+    "resolution": 1e-07
+  },
+  "matrix": [],
+  "git_head": "4da858377d4ac417ccfbde34f9f64cb801536e5f",
+  "git_status": [
+    " M backend/knowledge/counterexamples.py",
+    " M backend/knowledge/evidence.py",
+    " M backend/knowledge/rectangle_task.py",
+    " M backend/knowledge/state.py",
+    " M tests/knowledge/test_eiem_t2.py",
+    " M tests/knowledge/test_eiem_t3.py",
+    " M tests/knowledge/test_incremental.py",
+    "?? backend/knowledge/decimal_task.py",
+    "?? docs/B_EIEM_Developer_Handbook.md",
+    "?? docs/B_EIEM_Performance_Baseline.md",
+    "?? experiments/evidence_baseline/",
+    "?? experiments/evidence_benchmark.py",
+    "?? experiments/evidence_benchmark_replay.py",
+    "?? tests/knowledge/test_and_or.py",
+    "?? tests/knowledge/test_eiem_t4.py"
+  ],
+  "parameters": {
+    "preset": "pilot",
+    "output": "experiments\\evidence_baseline\\replay_repeat",
+    "seeds": [
+      8474,
+      8751
+    ],
+    "repeats": 15,
+    "warmups": 2,
+    "shape": null,
+    "nodes": null,
+    "affected": 0.1,
+    "density": 0,
+    "alternatives": 2,
+    "update": "withdraw",
+    "mode": "both",
+    "replay": false,
+    "replay_only": true,
+    "no_memory": true
+  }
+}
