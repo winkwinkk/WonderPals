@@ -1,0 +1,7 @@
+{
+  "input": "长方形长6，周长20，求面积。",
+  "criteria": "保留长与公式，旧宽4和面积24失效，重新计算并核验宽6、面积36。",
+  "trigger": "calculation",
+  "type": "USER_CONSTRAINT_CHANGED",
+  "text": "周长改为24，长仍为6。"
+}
