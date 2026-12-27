@@ -1,0 +1,15 @@
+shape,size,target,density,alternatives,update,dataset,seed,target_node,initial_proofs,initial_edges,peak_bytes,search_nodes,search_justifications,search_edges,rejudged_nodes,rejudged_justifications,rejudged_edges,count_changes,fallback,mode,kind,repeat,affected_nodes,affected_proofs,affected_edges,affected_ratio,consistent
+chain,50,0.05,0,2,withdraw,graph,8474,47,49,49,410784,0,0,0,50,49,49,3,,full,memory,0,3,2,2,0.06,True
+chain,50,0.05,0,2,withdraw,graph,8474,47,49,49,368792,3,2,2,3,3,3,3,,incremental,memory,0,3,2,2,0.06,True
+tree,50,0.05,0,2,withdraw,graph,8474,19,49,49,404128,0,0,0,50,49,49,3,,full,memory,0,3,2,2,0.06,True
+tree,50,0.05,0,2,withdraw,graph,8474,19,49,49,357864,3,2,2,3,3,3,3,,incremental,memory,0,3,2,2,0.06,True
+diamond,50,0.05,0,2,withdraw,graph,8474,46,49,65,412936,0,0,0,50,49,65,3,,full,memory,0,3,2,2,0.06,True
+diamond,50,0.05,0,2,withdraw,graph,8474,46,49,65,369304,3,2,2,3,3,4,3,,incremental,memory,0,3,2,2,0.06,True
+fanout,50,0.05,0,2,withdraw,graph,8474,38,49,49,400768,0,0,0,50,49,49,1,,full,memory,0,1,0,0,0.02,True
+fanout,50,0.05,0,2,withdraw,graph,8474,38,49,49,346920,1,0,0,1,1,1,1,,incremental,memory,0,1,0,0,0.02,True
+components,50,0.05,0,2,withdraw,graph,8474,17,47,47,407568,0,0,0,50,47,47,3,,full,memory,0,3,2,2,0.06,True
+components,50,0.05,0,2,withdraw,graph,8474,17,47,47,364120,3,2,2,3,3,3,3,,incremental,memory,0,3,2,2,0.06,True
+multi,50,0.05,0,2,withdraw,graph,8474,47,126,126,478256,0,0,0,50,126,126,2,,full,memory,0,3,2,2,0.06,True
+multi,50,0.05,0,2,withdraw,graph,8474,47,126,126,468176,3,2,2,3,9,9,2,,incremental,memory,0,3,2,2,0.06,True
+conflict,50,0.05,0,2,withdraw,graph,8474,47,126,126,387392,0,0,0,50,126,126,2,,full,memory,0,3,2,2,0.06,True
+conflict,50,0.05,0,2,withdraw,graph,8474,47,126,126,375584,3,2,2,3,9,9,2,,incremental,memory,0,3,2,2,0.06,True

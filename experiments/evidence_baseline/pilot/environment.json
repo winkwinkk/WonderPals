@@ -1,0 +1,279 @@
+{
+  "python": "3.13.2",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+  "cpu_count": 22,
+  "process_cpu_count": 22,
+  "dependencies": {
+    "mcp": "1.30.0",
+    "pydantic": "2.14.4",
+    "anyio": "4.16.0"
+  },
+  "clock": {
+    "implementation": "QueryPerformanceCounter()",
+    "monotonic": true,
+    "adjustable": false,
+    "resolution": 1e-07
+  },
+  "matrix": [
+    {
+      "shape": "chain",
+      "size": 50,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "chain",
+      "size": 50,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "chain",
+      "size": 500,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "chain",
+      "size": 500,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "tree",
+      "size": 50,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "tree",
+      "size": 50,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "tree",
+      "size": 500,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "tree",
+      "size": 500,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "diamond",
+      "size": 50,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "diamond",
+      "size": 50,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "diamond",
+      "size": 500,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "diamond",
+      "size": 500,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "fanout",
+      "size": 50,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "fanout",
+      "size": 50,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "fanout",
+      "size": 500,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "fanout",
+      "size": 500,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "components",
+      "size": 50,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "components",
+      "size": 50,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "components",
+      "size": 500,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "components",
+      "size": 500,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "multi",
+      "size": 50,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "multi",
+      "size": 50,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "multi",
+      "size": 500,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "multi",
+      "size": 500,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "conflict",
+      "size": 50,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "conflict",
+      "size": 50,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "conflict",
+      "size": 500,
+      "target": 0.05,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    },
+    {
+      "shape": "conflict",
+      "size": 500,
+      "target": 1,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    }
+  ],
+  "git_head": "4da858377d4ac417ccfbde34f9f64cb801536e5f",
+  "git_status": [
+    " M backend/knowledge/counterexamples.py",
+    " M backend/knowledge/evidence.py",
+    " M backend/knowledge/rectangle_task.py",
+    " M backend/knowledge/state.py",
+    " M tests/knowledge/test_eiem_t2.py",
+    " M tests/knowledge/test_eiem_t3.py",
+    " M tests/knowledge/test_incremental.py",
+    "?? backend/knowledge/decimal_task.py",
+    "?? docs/B_EIEM_Developer_Handbook.md",
+    "?? experiments/evidence_baseline/",
+    "?? experiments/evidence_benchmark.py",
+    "?? tests/knowledge/test_and_or.py",
+    "?? tests/knowledge/test_eiem_t4.py"
+  ],
+  "parameters": {
+    "preset": "pilot",
+    "output": "experiments\\evidence_baseline\\pilot",
+    "seeds": [
+      8474
+    ],
+    "repeats": 3,
+    "warmups": 1,
+    "shape": null,
+    "nodes": null,
+    "affected": 0.1,
+    "density": 0,
+    "alternatives": 2,
+    "update": "withdraw",
+    "mode": "both",
+    "replay": false,
+    "no_memory": false
+  }
+}
