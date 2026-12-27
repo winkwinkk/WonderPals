@@ -1,0 +1,32 @@
+case,expected,E0,E1,allowed,S0,S0_hit,S1,S1_hit,S2,S2_hit
+T2-start,CONTINUE,CONTINUE,CONTINUE,"[('mischief', 'CHALLENGE', 'Q')]","(None, 'NO_CANDIDATE', None)",0,"('mischief', 'CHALLENGE', 'Q')",1,"('mischief', 'CHALLENGE', 'Q')",1
+T2-student,CONTINUE,CONTINUE,CONTINUE,"[('role_model', 'VERIFY', 'K')]","(None, 'NO_CANDIDATE', None)",0,"('role_model', 'VERIFY', 'K')",1,"('role_model', 'VERIFY', 'K')",1
+T2-101,CONTINUE,CONTINUE,CONTINUE,"[('role_model', 'VERIFY', 'K')]","(None, 'NO_CANDIDATE', None)",0,"('role_model', 'VERIFY', 'K')",1,"('role_model', 'VERIFY', 'K')",1
+T2-111,COMPLETED,COMPLETED,COMPLETED,[],,,,,,
+last,COMPLETED,COMPLETED,COMPLETED,[],,,,,,
+stop,STOPPED,STOPPED,STOPPED,[],,,,,,
+idle,PAUSED,PAUSED,PAUSED,[],,,,,,
+self-try,WAIT_USER,WAIT_USER,WAIT_USER,[],,,,,,
+missing,WAIT_USER,WAIT_USER,WAIT_USER,[],,,,,,
+hint,CONTINUE,CONTINUE,CONTINUE,"[('clever', 'HINT', 'Q')]","('clever', 'HINT', 'Q')",1,"('clever', 'HINT', 'Q')",1,"('clever', 'HINT', 'Q')",1
+hint-done,COMPLETED,COMPLETED,COMPLETED,[],,,,,,
+quiz-wait,WAIT_USER,WAIT_USER,WAIT_USER,[],,,,,,
+quiz-help,CONTINUE,CONTINUE,CONTINUE,"[('clever', 'HINT', 'Q')]","('clever', 'HINT', 'Q')",1,"('clever', 'HINT', 'Q')",1,"('clever', 'HINT', 'Q')",1
+quiz-done,COMPLETED,COMPLETED,COMPLETED,[],,,,,,
+T3-before,COMPLETED,COMPLETED,COMPLETED,[],,,,,,
+T3-change-1,CONTINUE,CONTINUE,CONTINUE,"[('clever', 'REVISE', 'old')]","(None, 'NO_CANDIDATE', None)",0,"('clever', 'REVISE', 'old')",1,"('clever', 'REVISE', 'old')",1
+T3-change-9,PAUSED,PAUSED,PAUSED,[],,,,,,
+T3-check,CONTINUE,CONTINUE,CONTINUE,"[('role_model', 'VERIFY', 'calculation')]","('role_model', 'VERIFY', 'calculation')",1,"('role_model', 'VERIFY', 'calculation')",1,"('role_model', 'VERIFY', 'calculation')",1
+T3-after,COMPLETED,COMPLETED,COMPLETED,[],,,,,,
+T4-CONFLICT,CONTINUE,CONTINUE,CONTINUE,"[('role_model', 'VERIFY', 'K')]","(None, 'NO_CANDIDATE', None)",0,"('role_model', 'VERIFY', 'K')",1,"('role_model', 'VERIFY', 'K')",1
+T4-ERROR,CONTINUE,CONTINUE,CONTINUE,"[('role_model', 'CORRECT', 'K')]","(None, 'NO_CANDIDATE', None)",0,"('role_model', 'CORRECT', 'K')",1,"('role_model', 'CORRECT', 'K')",1
+T4-resolved,COMPLETED,COMPLETED,COMPLETED,[],,,,,,
+named,CONTINUE,CONTINUE,CONTINUE,"[('clever', 'HINT', 'Q')]","('clever', 'HINT', 'Q')",1,"('clever', 'HINT', 'Q')",1,"('clever', 'HINT', 'Q')",1
+competition-K,CONTINUE,CONTINUE,CONTINUE,"[('role_model', 'VERIFY', 'K'), ('role_model', 'VERIFY', 'Z')]","(None, 'NO_CANDIDATE', None)",0,"('role_model', 'VERIFY', 'K')",1,"('role_model', 'VERIFY', 'K')",1
+competition-Z,CONTINUE,CONTINUE,CONTINUE,"[('role_model', 'VERIFY', 'K'), ('role_model', 'VERIFY', 'Z')]","(None, 'NO_CANDIDATE', None)",0,"('role_model', 'VERIFY', 'K')",1,"('role_model', 'VERIFY', 'Z')",1
+fault-self,CONTINUE,COMPLETED,CONTINUE,"[('role_model', 'VERIFY', 'K')]","(None, 'NO_CANDIDATE', None)",0,"('role_model', 'VERIFY', 'K')",1,"('role_model', 'VERIFY', 'K')",1
+fault-reuse,CONTINUE,COMPLETED,CONTINUE,"[('role_model', 'VERIFY', 'K')]","(None, 'NO_CANDIDATE', None)",0,"('role_model', 'VERIFY', 'K')",1,"('role_model', 'VERIFY', 'K')",1
+fault-missing,CONTINUE,COMPLETED,CONTINUE,"[('role_model', 'VERIFY', 'K')]","(None, 'NO_CANDIDATE', None)",0,"('role_model', 'VERIFY', 'K')",1,"('role_model', 'VERIFY', 'K')",1
+fault-cycle,CONTINUE,COMPLETED,CONTINUE,"[('role_model', 'VERIFY', 'K')]","(None, 'NO_CANDIDATE', None)",0,"('role_model', 'VERIFY', 'K')",1,"('role_model', 'VERIFY', 'K')",1
+fault-consensus,CONTINUE,COMPLETED,CONTINUE,"[('role_model', 'VERIFY', 'K')]","(None, 'NO_CANDIDATE', None)",0,"('role_model', 'VERIFY', 'K')",1,"('role_model', 'VERIFY', 'K')",1
+fault-late,CONTINUE,COMPLETED,CONTINUE,"[('clever', 'REVISE', 'calculation')]","('clever', 'REVISE', 'calculation')",1,"('clever', 'REVISE', 'calculation')",1,"('clever', 'REVISE', 'calculation')",1
