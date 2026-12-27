@@ -1,6 +1,6 @@
 # WonderPals EIEM 开发与联调手册
 
-适用范围为成员 B 的 B-07.2 至 B-07.5。总体研究与事件设计分别见[算法设计](B_Evidence_State_Algorithm_Design.md)和[实施规范](B_EIEM_Implementation_Spec.md)。本手册以已实现代码和可运行的测试为准。
+适用范围为成员 B 的 B-07.2 至 B-07.5。本手册汇总已实现的设计、接口和联调流程。性能数据及结果解读见[最终性能报告](B_EIEM_Performance_Optimization.md)。
 
 ## 1. 已交付能力
 
@@ -32,6 +32,10 @@
 3. `AGENT_RESULT` 只能登记已知请求的角色产物。产物的 `tool_result_ids` 是引用，回执未到时可缓冲。重复或保留的角色产物 ID 不接受。工具先到时可以登记回执，随后再匹配产物。
 4. `TOOL_RESULT` 的 envelope 包含 `capture`、`is_error`、`receipt`。执行层另行传递 `Capture`，校验任务、版本、事件、请求和调用身份；来源标签本身无法建立可信性。失败回执已到达但不建立证明，数学观点保持待核验。`AGENT_ERROR` 登记诊断。
 5. `mcp_stdio` 需要可信运行层提供实际传输和调用身份；`mock` 仅在测试上下文显式允许；`direct_python` 用于诊断或对照。纯函数复算只检查回执内容。`plan_fixture_delivery` 只在测试上下文可用。
+
+公共事件外壳及工具回执字段以 [DialogueEvent 与 ToolResult](../backend/shared/runtime.py) 为准。`AGENT_RESULT` 的角色、版本、目标及请求必须匹配登记的请求。`USER_CONSTRAINT_CHANGED` 按改题前的版本提交，发生变化后再升版。`TOOL_RESULT` 的 `receipt.source_event_id` 必须与事件 ID 一致，`is_error` 或 `receipt.error` 表示失败时不建立数学证据。A 核对任务是否完成时，证明链上的节点必须属于当前版本且均已核验。
+
+可运行的事件样例见 [T2 JSON 夹具](../fixtures/state/t2.eiem.mock.json)、[T3 回放测试](../tests/knowledge/test_eiem_t3.py)与 [T4 回放测试](../tests/knowledge/test_eiem_t4.py)。
 
 ### 五个工具的匹配规则
 
@@ -145,7 +149,7 @@ T2、T3、T4 使用真实 reducer 和 A 的实际调度及终止函数，回执�
 
 ### B-07.5 性能复现
 
-基线实验和消融实验分别见[基准报告](B_EIEM_Performance_Baseline.md)与[优化报告](B_EIEM_Performance_Optimization.md)。原始数据位于 [evidence_baseline](../experiments/evidence_baseline/)，新测量位于 [evidence_optimization](../experiments/evidence_optimization/)。重跑时选空输出目录，避免覆盖已有样本。
+[最终性能报告](B_EIEM_Performance_Optimization.md)汇总了优化前后的结果。基线数据位于 [evidence_baseline](../experiments/evidence_baseline/)，优化测量位于 [evidence_optimization](../experiments/evidence_optimization/)。重跑时使用空输出目录，避免覆盖已有样本。
 
 ```powershell
 $env:PYTHONHASHSEED='0'
