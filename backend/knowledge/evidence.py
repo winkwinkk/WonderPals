@@ -109,6 +109,7 @@ class MaintenanceStats:
     rejudged: VisitCounts = VisitCounts()
     fallback: str | None = None
     count_changes: int = 0
+    seed_source: str = "scan"
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,39 @@ class RevisionAudit:
 
 
 @dataclass
+class ChangeSet:
+    """Graph mutations within one staged update. Before/after objects are read-only here."""
+
+    nodes: dict[str, tuple[Record | None, Record | None]] = field(default_factory=dict)
+    proofs: dict[str, tuple[Justification | None, Justification | None]] = field(default_factory=dict)
+    withdrawals: set[str] = field(default_factory=set)
+    conditions: set[str] = field(default_factory=set)
+    version_records: set[str] = field(default_factory=set)
+    version_change: tuple[int, int] | None = None
+
+    def node(self, key: str, before: Record | None, after: Record | None) -> None:
+        first = self.nodes.get(key, (before, after))[0]
+        if first == after:
+            self.nodes.pop(key, None)
+        else:
+            self.nodes[key] = (first, after)
+        if any(isinstance(record.content, dict) and record.content.get("kind") in {"condition", "decimal_operands"}
+               for record in (before, after) if record is not None):
+            self.conditions.add(key)
+
+    def proof(self, key: str, before: Justification | None, after: Justification | None) -> None:
+        first = self.proofs.get(key, (before, after))[0]
+        if first == after:
+            self.proofs.pop(key, None)
+        else:
+            self.proofs[key] = (first, after)
+
+    def seeds(self) -> set[str]:
+        return (self.nodes.keys() | self.withdrawals | self.version_records |
+                {proof.conclusion for pair in self.proofs.values() for proof in pair if proof is not None})
+
+
+@dataclass
 class EvidenceGraph:
     nodes: dict[str, Record] = field(default_factory=dict)
     justifications: dict[str, Justification] = field(default_factory=dict)
@@ -128,6 +162,33 @@ class EvidenceGraph:
     by_premise: dict[str, set[str]] = field(default_factory=dict)
     withdrawn: set[str] = field(default_factory=set)
     archived_justifications: dict[str, Justification] = field(default_factory=dict)
+    _changes: ChangeSet | None = field(default=None, compare=False, repr=False)
+
+    def begin_changes(self) -> None:
+        self._changes = ChangeSet()
+
+    def take_changes(self) -> ChangeSet | None:
+        changes, self._changes = self._changes, None
+        return changes
+
+    def change_version(self, before: int, after: int) -> None:
+        if self._changes is not None and before != after:
+            self._changes.version_change = (before, after)
+            self._changes.version_records.update(
+                key for key, node in self.nodes.items() if node.version in (before, after)
+            )
+
+    def set_withdrawn(self, keys, *, withdrawn: bool = True) -> None:
+        for key in keys:
+            if (key in self.withdrawn) == withdrawn:
+                continue
+            if withdrawn:
+                self.withdrawn.add(key)
+            else:
+                self.withdrawn.remove(key)
+            if self._changes is not None:
+                self._changes.withdrawals.symmetric_difference_update((key,))
+
 
     def add(self, record: Record) -> None:
         previous = self.nodes.get(record.id)
@@ -137,7 +198,28 @@ class EvidenceGraph:
             raise ValueError("Graph edges must be registered as a justification")
         if isinstance(record, Claim) and record.status not in {"PENDING", "INVALIDATED"}:
             raise ValueError("A claim verdict must come from a justification")
+        if previous is None:
+            self.nodes[record.id] = record
+            if self._changes is not None:
+                self._changes.node(record.id, None, record)
+
+    def replace_node(self, record: Record) -> None:
+        previous = self.nodes[record.id]
+        if record.dependency_ids or record.evidence_ids:
+            raise ValueError("Graph edges must be registered as a justification")
+        if isinstance(record, Claim) and record.status not in {"PENDING", "INVALIDATED"}:
+            raise ValueError("A claim verdict must come from a justification")
         self.nodes[record.id] = record
+        if self._changes is not None:
+            self._changes.node(record.id, previous, record)
+
+    def remove_node(self, key: str) -> None:
+        if key in self.by_conclusion or key in self.by_premise:
+            raise ValueError("Remove incident justifications before removing a node")
+        previous = self.nodes.pop(key)
+        self.set_withdrawn((key,), withdrawn=False)
+        if self._changes is not None:
+            self._changes.node(key, previous, None)
 
     def justify(self, proof: Justification) -> None:
         retired = self.archived_justifications.get(proof.id)
@@ -165,6 +247,8 @@ class EvidenceGraph:
             visited.add(node)
             queue.extend(self.justifications[key].conclusion for key in self.by_premise.get(node, ()))
         self.justifications[proof.id] = proof
+        if self._changes is not None:
+            self._changes.proof(proof.id, None, proof)
         self.by_conclusion.setdefault(proof.conclusion, set()).add(proof.id)
         for node in proof.premises:
             self.by_premise.setdefault(node, set()).add(proof.id)
@@ -172,6 +256,8 @@ class EvidenceGraph:
     def remove_justification(self, proof_id: str) -> None:
         proof = self.justifications.pop(proof_id)
         self.archived_justifications[proof_id] = proof
+        if self._changes is not None:
+            self._changes.proof(proof_id, proof, None)
         slots = self.by_conclusion[proof.conclusion]
         slots.remove(proof_id)
         if not slots:
@@ -299,11 +385,13 @@ def _affected_seeds(before: EvidenceGraph, graph: EvidenceGraph,
 
 def maintain(graph: EvidenceGraph, version: int, mode: MaintenanceMode,
              before: EvidenceGraph | None = None, before_version: int | None = None,
-             previous: Judgment | None = None) -> tuple[Judgment, MaintenanceStats]:
+             previous: Judgment | None = None, *, changes: ChangeSet | None = None,
+             verify_changes: bool = False) -> tuple[Judgment, MaintenanceStats]:
     complete = (before is not None and previous is not None and before_version is not None
                 and previous.records.keys() == before.nodes.keys()
                 and previous.arguments.keys() == before.nodes.keys())
     fallback = None
+    seed_source = "none"
     search = VisitCounts()
     if mode == "full" or not complete:
         if mode == "incremental":
@@ -311,7 +399,19 @@ def maintain(graph: EvidenceGraph, version: int, mode: MaintenanceMode,
         region = graph.nodes.keys()
         retained = Judgment()
     else:
-        seeds = _affected_seeds(before, graph, before_version, version)
+        revision = (before_version, version) if before_version != version else None
+        if changes is None or changes.version_change != revision:
+            seeds = _affected_seeds(before, graph, before_version, version)
+            seed_source = "scan"
+        else:
+            seeds = changes.seeds()
+            seed_source = "changeset"
+            if verify_changes:
+                scanned = _affected_seeds(before, graph, before_version, version)
+                if seeds != scanned:
+                    seeds = scanned
+                    seed_source = "scan"
+                    fallback = "ChangeSet disagrees with graph scan"
         affected, search = affected_region(before, graph, seeds)
         region = affected & graph.nodes.keys()
         unchanged = graph.nodes.keys() - region
@@ -325,7 +425,7 @@ def maintain(graph: EvidenceGraph, version: int, mode: MaintenanceMode,
         old, new = prior.get(key, empty), result.arguments.get(key, empty)
         count_changes += int(old.live_support_count != new.live_support_count)
         count_changes += int(old.live_refutation_count != new.live_refutation_count)
-    return result, MaintenanceStats(mode, search, work, fallback, count_changes)
+    return result, MaintenanceStats(mode, search, work, fallback, count_changes, seed_source)
 
 
 def _own_basis(record: Record) -> tuple[frozenset[str], frozenset[str]]:
@@ -379,6 +479,9 @@ class EvidenceContext:
     allow_fixture_inputs: bool = False
     maintenance_mode: MaintenanceMode = "incremental"
     judgments: Judgment | None = None
+    use_changeset: bool = False
+    local_copy: bool = False
+    verify_changeset: bool = False
 
 
 @dataclass(frozen=True)

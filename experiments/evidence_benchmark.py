@@ -26,6 +26,23 @@ from backend.shared.state import Claim, DialogueState, Evidence
 
 
 MODES = ("full", "incremental")
+ABLATIONS = ("full", "incremental", "changeset", "copy", "combined")
+
+
+def strategy_flags(variant):
+    return {
+        "maintenance_mode": "full" if variant in {"full", "full_copy"} else "incremental",
+        "use_changeset": variant in {"changeset", "combined"},
+        "local_copy": variant in {"copy", "combined", "full_copy"},
+    }
+
+
+def interleaved(modes, turn):
+    if len(modes) == 2:
+        return modes[::(-1 if turn % 2 else 1)]
+    offset, direction = turn % len(modes), -1 if (turn // len(modes)) % 2 else 1
+    return tuple(modes[(offset + direction * step) % len(modes)] for step in range(len(modes)))
+
 SHAPES = ("chain", "tree", "diamond", "fanout", "components", "multi", "conflict")
 UPDATES = ("withdraw", "restore", "remove_proof", "add_proof", "version", "noop")
 
@@ -111,25 +128,29 @@ def prepare(spec, seed):
 
 
 def clone_synthetic(ctx, public):
-    return deepcopy(ctx), public.model_copy(deep=True)
+    return state.copy_for_update(ctx, public)
 
 
 def synthetic_update(ctx, public, spec, target, proof):
     next_ctx, updated = clone_synthetic(ctx, public)
     graph = next_ctx.graph
+    if next_ctx.use_changeset:
+        graph.begin_changes()
     match spec.update:
         case "withdraw":
-            graph.withdrawn.add(target)
+            graph.set_withdrawn((target,))
         case "restore":
-            graph.withdrawn.remove(target)
+            graph.set_withdrawn((target,), withdrawn=False)
         case "remove_proof":
             graph.remove_justification(proof.id)
         case "add_proof":
             graph.justify(proof)
         case "version":
+            graph.change_version(next_ctx.version, next_ctx.version + 1)
             next_ctx.version += 1
     updated.version = next_ctx.version
-    judged, stats = maintain(graph, next_ctx.version, next_ctx.maintenance_mode, ctx.graph, ctx.version, ctx.judgments)
+    judged, stats = maintain(graph, next_ctx.version, next_ctx.maintenance_mode, ctx.graph, ctx.version,
+                             next_ctx.judgments, changes=graph.take_changes())
     next_ctx.judgments = judged
     state._publish_judgment(updated, judged.records)
     return next_ctx, updated, (stats,)
@@ -189,10 +210,11 @@ def counters(reports):
     return {**{f"{stage}_{name}": sum(getattr(getattr(item, stage), name) for item in reports)
                for stage in ("search", "rejudged") for name in asdict(VisitCounts())},
             "count_changes": sum(item.count_changes for item in reports),
-            "fallback": "|".join(item.fallback for item in reports if item.fallback)}
+            "fallback": "|".join(item.fallback for item in reports if item.fallback),
+            "seed_source": "|".join(item.seed_source for item in reports)}
 
 
-def synthetic_rows(spec, seed, repeats, warmups, memory):
+def synthetic_rows(spec, seed, repeats, warmups, memory, modes=MODES):
     initial, prior, target, proof = prepare(spec, seed)
     public = DialogueState(task_id="graph", version=1, goal="unset", constraints={}, claims=[], evidence=[],
                            issues=[], completed_subgoals=[], progress={}, budget={})
@@ -203,17 +225,24 @@ def synthetic_rows(spec, seed, repeats, warmups, memory):
 
     def trial(kind, repeat):
         group = {}
-        for mode in MODES[::(-1 if (repeat + seed) % 2 else 1)]:
+        for mode in interleaved(modes, repeat + seed):
             ctx = EvidenceContext(("graph", "graph"), 1, graph=deepcopy(initial),
-                                  maintenance_mode=mode, judgments=deepcopy(prior))
+                                  judgments=deepcopy(prior), **strategy_flags(mode))
             snapshot = public.model_copy(deep=True)
             result, data = measured(lambda: synthetic_update(ctx, snapshot, spec, target, proof), kind)
             updated, published, stats = result
             group[mode] = updated.judgments, published, {**metadata, **data, **counters(stats), "mode": mode,
                                                         "kind": kind, "repeat": repeat}
         full, local = group["full"], group["incremental"]
-        if full[:2] != local[:2] or full[2]["count_changes"] != local[2]["count_changes"]:
-            raise AssertionError(f"Graph mode mismatch: {metadata}, {kind}, {repeat}")
+        for variant, measured_row in group.items():
+            if full[:2] != measured_row[:2] or full[2]["count_changes"] != measured_row[2]["count_changes"]:
+                raise AssertionError(f"Graph mode mismatch: {metadata}, {kind}, {repeat}, {variant}")
+            if variant in {"changeset", "combined"} and measured_row[2]["seed_source"] != "changeset":
+                raise AssertionError(f"Unexpected seed source: {metadata}, {kind}, {repeat}, {variant}")
+            if variant not in {"full", "full_copy"}:
+                for key in ("search_nodes", "search_justifications", "search_edges", "rejudged_nodes",
+                            "rejudged_justifications", "rejudged_edges"):
+                    assert local[2][key] == measured_row[2][key], (metadata, variant, key)
         if spec.update == "version":
             assert all(record.status == "INVALIDATED" for record in full[0].records.values())
         if spec.update == "noop":
@@ -272,7 +301,13 @@ def summaries(rows):
         delta = variants.get("incremental", [])
         combined["affected_ratio"] = statistics.median(row["affected_ratio"] for row in delta) if delta else ""
         combined["speedup"] = (combined["full_median_ms"] / combined["incremental_median_ms"]
-                               if set(variants) == set(MODES) else "")
+                               if set(MODES) <= variants.keys() else "")
+        for mode in ("changeset", "copy", "combined", "full_copy"):
+            if mode in variants:
+                combined[f"{mode}_vs_original"] = combined["incremental_median_ms"] / combined[f"{mode}_median_ms"]
+                combined[f"{mode}_vs_full"] = combined["full_median_ms"] / combined[f"{mode}_median_ms"]
+        if "full_copy" in variants and "combined" in variants:
+            combined["combined_vs_full_copy"] = combined["full_copy_median_ms"] / combined["combined_median_ms"]
         result.append(combined)
     return result
 
@@ -283,7 +318,7 @@ def chart(path, rows):
         return
     width, height = 880, 485
     left, top, plot_w, plot_h = 76, 50, 730, 355
-    limit = max(1.2, max(r["speedup"] for r in points) * 1.1)
+    limit = max(1.2, max(r.get("combined_vs_full", r["speedup"]) for r in points) * 1.1)
     colors = dict(zip(SHAPES, ("#2541b2", "#1f7a46", "#73358d", "#bc4c00", "#008289", "#a11c46", "#596579")))
     x = lambda value: left + value * plot_w
     y = lambda value: top + plot_h * (1 - value / limit)
@@ -299,8 +334,9 @@ def chart(path, rows):
     elements.append(f'<line x1="{left}" x2="{x(1)}" y1="{y(1)}" y2="{y(1)}" stroke="#555" stroke-dasharray="5 4"/>')
     for row in points:
         color = colors[row["shape"]]
-        title = escape(f'{row["shape"]} / N={row["size"]} / {row["update"]}: {row["speedup"]:.2f}x')
-        elements.append(f'<circle cx="{x(row["affected_ratio"]):.2f}" cy="{y(row["speedup"]):.2f}" r="4"'
+        value = row.get("combined_vs_full", row["speedup"])
+        title = escape(f'{row["shape"]} / N={row["size"]} / {row["update"]}: {value:.2f}x')
+        elements.append(f'<circle cx="{x(row["affected_ratio"]):.2f}" cy="{y(value):.2f}" r="4"'
                         f' fill="{color}" fill-opacity="0.68"><title>{title}</title></circle>')
     elements.append('<text x="440" y="454" text-anchor="middle">Actual affected share · y = Full median / Incremental median</text>')
     for index, (shape, color) in enumerate(colors.items()):
@@ -329,6 +365,8 @@ def main():
     replay.add_argument("--replay", action="store_true")
     replay.add_argument("--replay-only", action="store_true")
     parser.add_argument("--no-memory", action="store_true")
+    parser.add_argument("--ablation", action="store_true", help="Measure all four incremental variants and full control.")
+    parser.add_argument("--matched-copy", action="store_true", help="Also measure full rejudgment with the optimized copy.")
     args = parser.parse_args()
     if args.repeats < 1 or args.warmups < 0 or not 0 < args.affected <= 1 or args.density < 0 or args.alternatives < 1:
         parser.error("Invalid sampling or graph parameter")
@@ -340,17 +378,22 @@ def main():
         if args.shape or args.nodes:
             parser.error("--replay-only cannot select a synthetic graph")
         matrix = []
+    if args.output.exists() and any(args.output.iterdir()):
+        parser.error("Output directory must be new or empty to preserve previous measurements")
     args.output.mkdir(parents=True, exist_ok=True)
+    modes = ABLATIONS if args.ablation or args.matched_copy else MODES
+    if args.matched_copy:
+        modes += ("full_copy",)
     rows = []
     for index, spec in enumerate(matrix):
         for seed_index, seed in enumerate(args.seeds):
             rows.extend(synthetic_rows(spec, seed, args.repeats, args.warmups,
-                                       not args.no_memory and seed_index == 0 and (index % 4 == 0 or len(matrix) == 1)))
+                                       not args.no_memory and seed_index == 0 and (index % 4 == 0 or len(matrix) == 1), modes))
         if (index + 1) % 10 == 0:
             print(f"Measured {index + 1}/{len(matrix)} graph configurations", flush=True)
     if args.replay or args.replay_only:
         from .evidence_benchmark_replay import replay_rows
-        rows.extend(replay_rows(args.repeats, args.warmups, not args.no_memory))
+        rows.extend(replay_rows(args.repeats, args.warmups, not args.no_memory, modes))
     if args.mode != "both":
         rows = [row for row in rows if row["mode"] == args.mode]
     for kind in ("latency", "phases", "memory"):

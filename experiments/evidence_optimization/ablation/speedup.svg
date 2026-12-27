@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="485" viewBox="0 0 880 485">
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#243041">
+<text x="76" y="28" font-size="20" font-weight="600">EIEM update latency by affected share</text>
+<line x1="76" x2="806" y1="405.0" y2="405.0" stroke="#e1e5eb"/>
+<text x="65" y="409.0" text-anchor="end">0.00×</text>
+<text x="76.0" y="428.0" text-anchor="middle">0%</text>
+<line x1="76" x2="806" y1="334.0" y2="334.0" stroke="#e1e5eb"/>
+<text x="65" y="338.0" text-anchor="end">1.31×</text>
+<text x="222.0" y="428.0" text-anchor="middle">20%</text>
+<line x1="76" x2="806" y1="263.0" y2="263.0" stroke="#e1e5eb"/>
+<text x="65" y="267.0" text-anchor="end">2.62×</text>
+<text x="368.0" y="428.0" text-anchor="middle">40%</text>
+<line x1="76" x2="806" y1="192.0" y2="192.0" stroke="#e1e5eb"/>
+<text x="65" y="196.0" text-anchor="end">3.94×</text>
+<text x="514.0" y="428.0" text-anchor="middle">60%</text>
+<line x1="76" x2="806" y1="121.00000000000003" y2="121.00000000000003" stroke="#e1e5eb"/>
+<text x="65" y="125.00000000000003" text-anchor="end">5.25×</text>
+<text x="660.0" y="428.0" text-anchor="middle">80%</text>
+<line x1="76" x2="806" y1="50.0" y2="50.0" stroke="#e1e5eb"/>
+<text x="65" y="54.0" text-anchor="end">6.56×</text>
+<text x="806.0" y="428.0" text-anchor="middle">100%</text>
+<line x1="76" x2="806" y1="350.8893000937039" y2="350.8893000937039" stroke="#555" stroke-dasharray="5 4"/>
+<circle cx="83.30" cy="190.10" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=100 / withdraw: 3.97x</title></circle>
+<circle cx="149.00" cy="218.35" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=100 / withdraw: 3.45x</title></circle>
+<circle cx="441.00" cy="275.11" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=100 / withdraw: 2.40x</title></circle>
+<circle cx="806.00" cy="309.01" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=100 / withdraw: 1.77x</title></circle>
+<circle cx="83.30" cy="233.25" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=1000 / withdraw: 3.17x</title></circle>
+<circle cx="149.00" cy="237.62" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=1000 / withdraw: 3.09x</title></circle>
+<circle cx="441.00" cy="264.41" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=1000 / withdraw: 2.60x</title></circle>
+<circle cx="806.00" cy="294.06" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=1000 / withdraw: 2.05x</title></circle>
+<circle cx="83.30" cy="236.81" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=100 / withdraw: 3.11x</title></circle>
+<circle cx="163.60" cy="212.06" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=100 / withdraw: 3.57x</title></circle>
+<circle cx="535.90" cy="272.66" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=100 / withdraw: 2.45x</title></circle>
+<circle cx="806.00" cy="303.99" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=100 / withdraw: 1.87x</title></circle>
+<circle cx="81.11" cy="205.79" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=1000 / withdraw: 3.68x</title></circle>
+<circle cx="98.63" cy="221.32" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=1000 / withdraw: 3.39x</title></circle>
+<circle cx="98.63" cy="233.35" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=1000 / withdraw: 3.17x</title></circle>
+<circle cx="806.00" cy="294.52" r="4" fill="#1f7a46" fill-opacity="0.68"><title>tree / N=1000 / withdraw: 2.04x</title></circle>
+<circle cx="83.30" cy="195.11" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=100 / withdraw: 3.88x</title></circle>
+<circle cx="149.00" cy="261.87" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=100 / withdraw: 2.65x</title></circle>
+<circle cx="441.00" cy="258.90" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=100 / withdraw: 2.70x</title></circle>
+<circle cx="806.00" cy="307.77" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=100 / withdraw: 1.80x</title></circle>
+<circle cx="83.30" cy="225.02" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=1000 / withdraw: 3.33x</title></circle>
+<circle cx="149.00" cy="233.31" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=1000 / withdraw: 3.17x</title></circle>
+<circle cx="441.00" cy="258.12" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=1000 / withdraw: 2.71x</title></circle>
+<circle cx="806.00" cy="292.56" r="4" fill="#73358d" fill-opacity="0.68"><title>diamond / N=1000 / withdraw: 2.08x</title></circle>
+<circle cx="83.30" cy="226.69" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=100 / withdraw: 3.30x</title></circle>
+<circle cx="83.30" cy="233.13" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=100 / withdraw: 3.18x</title></circle>
+<circle cx="83.30" cy="210.74" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=100 / withdraw: 3.59x</title></circle>
+<circle cx="806.00" cy="305.12" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=100 / withdraw: 1.85x</title></circle>
+<circle cx="76.73" cy="195.19" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=1000 / withdraw: 3.88x</title></circle>
+<circle cx="76.73" cy="277.80" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=1000 / withdraw: 2.35x</title></circle>
+<circle cx="76.73" cy="221.40" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=1000 / withdraw: 3.39x</title></circle>
+<circle cx="806.00" cy="307.78" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=1000 / withdraw: 1.80x</title></circle>
+<circle cx="83.30" cy="204.38" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=100 / withdraw: 3.71x</title></circle>
+<circle cx="149.00" cy="234.62" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=100 / withdraw: 3.15x</title></circle>
+<circle cx="222.00" cy="255.55" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=100 / withdraw: 2.76x</title></circle>
+<circle cx="222.00" cy="240.54" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=100 / withdraw: 3.04x</title></circle>
+<circle cx="83.30" cy="211.10" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=1000 / withdraw: 3.58x</title></circle>
+<circle cx="90.60" cy="231.63" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=1000 / withdraw: 3.20x</title></circle>
+<circle cx="90.60" cy="199.41" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=1000 / withdraw: 3.80x</title></circle>
+<circle cx="90.60" cy="245.82" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=1000 / withdraw: 2.94x</title></circle>
+<circle cx="83.30" cy="82.27" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=100 / withdraw: 5.96x</title></circle>
+<circle cx="149.00" cy="165.60" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=100 / withdraw: 4.42x</title></circle>
+<circle cx="441.00" cy="221.46" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=100 / withdraw: 3.39x</title></circle>
+<circle cx="754.90" cy="304.05" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=100 / withdraw: 1.87x</title></circle>
+<circle cx="83.30" cy="152.45" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=1000 / withdraw: 4.67x</title></circle>
+<circle cx="149.00" cy="246.86" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=1000 / withdraw: 2.92x</title></circle>
+<circle cx="441.00" cy="258.92" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=1000 / withdraw: 2.70x</title></circle>
+<circle cx="800.89" cy="299.29" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=1000 / withdraw: 1.95x</title></circle>
+<circle cx="83.30" cy="199.20" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=100 / withdraw: 3.80x</title></circle>
+<circle cx="149.00" cy="221.55" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=100 / withdraw: 3.39x</title></circle>
+<circle cx="441.00" cy="261.19" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=100 / withdraw: 2.66x</title></circle>
+<circle cx="754.90" cy="287.50" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=100 / withdraw: 2.17x</title></circle>
+<circle cx="83.30" cy="187.86" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=1000 / withdraw: 4.01x</title></circle>
+<circle cx="149.00" cy="191.61" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=1000 / withdraw: 3.94x</title></circle>
+<circle cx="441.00" cy="258.48" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=1000 / withdraw: 2.71x</title></circle>
+<circle cx="800.89" cy="296.00" r="4" fill="#596579" fill-opacity="0.68"><title>conflict / N=1000 / withdraw: 2.01x</title></circle>
+<circle cx="83.30" cy="160.53" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=5000 / withdraw: 4.52x</title></circle>
+<circle cx="258.50" cy="195.66" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=5000 / withdraw: 3.87x</title></circle>
+<circle cx="806.00" cy="310.99" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=5000 / withdraw: 1.74x</title></circle>
+<circle cx="76.15" cy="175.92" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=5000 / withdraw: 4.23x</title></circle>
+<circle cx="76.15" cy="192.29" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=5000 / withdraw: 3.93x</title></circle>
+<circle cx="806.00" cy="311.37" r="4" fill="#bc4c00" fill-opacity="0.68"><title>fanout / N=5000 / withdraw: 1.73x</title></circle>
+<circle cx="78.92" cy="224.26" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=5000 / withdraw: 3.34x</title></circle>
+<circle cx="78.92" cy="209.62" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=5000 / withdraw: 3.61x</title></circle>
+<circle cx="78.92" cy="164.90" r="4" fill="#008289" fill-opacity="0.68"><title>components / N=5000 / withdraw: 4.44x</title></circle>
+<circle cx="83.30" cy="104.13" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=5000 / withdraw: 5.56x</title></circle>
+<circle cx="258.50" cy="267.31" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=5000 / withdraw: 2.54x</title></circle>
+<circle cx="804.98" cy="286.35" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=5000 / withdraw: 2.19x</title></circle>
+<circle cx="119.80" cy="241.23" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=50 / withdraw: 3.03x</title></circle>
+<circle cx="258.50" cy="225.48" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=50 / withdraw: 3.32x</title></circle>
+<circle cx="806.00" cy="295.48" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=50 / withdraw: 2.02x</title></circle>
+<circle cx="112.50" cy="229.98" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=500 / withdraw: 3.23x</title></circle>
+<circle cx="258.50" cy="252.33" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=500 / withdraw: 2.82x</title></circle>
+<circle cx="806.00" cy="298.45" r="4" fill="#2541b2" fill-opacity="0.68"><title>chain / N=500 / withdraw: 1.97x</title></circle>
+<circle cx="258.50" cy="188.81" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / withdraw: 4.00x</title></circle>
+<circle cx="258.50" cy="185.61" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / restore: 4.05x</title></circle>
+<circle cx="258.50" cy="208.95" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / remove_proof: 3.62x</title></circle>
+<circle cx="258.50" cy="214.32" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / add_proof: 3.52x</title></circle>
+<circle cx="806.00" cy="248.16" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / version: 2.90x</title></circle>
+<circle cx="76.00" cy="130.66" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / noop: 5.07x</title></circle>
+<circle cx="258.50" cy="194.42" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / withdraw: 3.89x</title></circle>
+<circle cx="258.50" cy="211.31" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / restore: 3.58x</title></circle>
+<circle cx="258.50" cy="178.95" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / remove_proof: 4.18x</title></circle>
+<circle cx="258.50" cy="199.56" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / add_proof: 3.80x</title></circle>
+<circle cx="806.00" cy="266.03" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / version: 2.57x</title></circle>
+<circle cx="76.00" cy="110.85" r="4" fill="#a11c46" fill-opacity="0.68"><title>multi / N=500 / noop: 5.44x</title></circle>
+<text x="440" y="454" text-anchor="middle">Actual affected share · y = Full median / Incremental median</text>
+<circle cx="76" cy="475" r="4" fill="#2541b2"/><text x="84" y="479">chain</text>
+<circle cx="184" cy="475" r="4" fill="#1f7a46"/><text x="192" y="479">tree</text>
+<circle cx="292" cy="475" r="4" fill="#73358d"/><text x="300" y="479">diamond</text>
+<circle cx="400" cy="475" r="4" fill="#bc4c00"/><text x="408" y="479">fanout</text>
+<circle cx="508" cy="475" r="4" fill="#008289"/><text x="516" y="479">components</text>
+<circle cx="616" cy="475" r="4" fill="#a11c46"/><text x="624" y="479">multi</text>
+<circle cx="724" cy="475" r="4" fill="#596579"/><text x="732" y="479">conflict</text>
+</g>
+</svg>

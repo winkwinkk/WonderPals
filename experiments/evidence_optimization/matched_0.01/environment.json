@@ -1,0 +1,64 @@
+{
+  "python": "3.13.2",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+  "cpu_count": 22,
+  "process_cpu_count": 22,
+  "dependencies": {
+    "mcp": "1.30.0",
+    "pydantic": "2.14.4",
+    "anyio": "4.16.0"
+  },
+  "clock": {
+    "implementation": "QueryPerformanceCounter()",
+    "monotonic": true,
+    "adjustable": false,
+    "resolution": 1e-07
+  },
+  "matrix": [
+    {
+      "shape": "fanout",
+      "size": 1000,
+      "target": 0.01,
+      "density": 0,
+      "alternatives": 2,
+      "update": "withdraw"
+    }
+  ],
+  "git_head": "fd5a3b3b379fdc5601e05a5cfdfb8b8b5acd633a",
+  "git_status": [
+    " M backend/knowledge/evidence.py",
+    " M backend/knowledge/rectangle_task.py",
+    " M backend/knowledge/state.py",
+    " M experiments/evidence_benchmark.py",
+    " M experiments/evidence_benchmark_replay.py",
+    "?? docs/B_EIEM_Developer_Handbook.md",
+    "?? docs/B_EIEM_Performance_Optimization.md",
+    "?? experiments/evidence_ablation_results.py",
+    "?? experiments/evidence_optimization/",
+    "?? tests/knowledge/test_optimization.py"
+  ],
+  "parameters": {
+    "preset": "pilot",
+    "output": "experiments\\evidence_optimization\\matched_0.01",
+    "seeds": [
+      8474,
+      8751
+    ],
+    "repeats": 3,
+    "warmups": 1,
+    "shape": "fanout",
+    "nodes": 1000,
+    "affected": 0.01,
+    "density": 0,
+    "alternatives": 2,
+    "update": "withdraw",
+    "mode": "both",
+    "replay": false,
+    "replay_only": false,
+    "no_memory": true,
+    "ablation": false,
+    "matched_copy": true
+  }
+}

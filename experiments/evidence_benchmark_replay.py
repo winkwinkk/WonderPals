@@ -10,7 +10,7 @@ from backend.orchestration.termination import evaluate
 from backend.shared.runtime import AgentRequest, DialogueEvent
 from backend.shared.state import DialogueState
 
-from .evidence_benchmark import MODES, counters, measured
+from .evidence_benchmark import MODES, counters, interleaved, measured, strategy_flags
 
 
 ROOT = Path(__file__).parent
@@ -21,9 +21,9 @@ DECIMAL = {"kind": "decimal_compare", "left": "0.35", "right": "0.4", "op": "lt"
 
 class Replay:
     def __init__(self, case, mode, kind):
-        self.case, self.kind = case, kind
+        self.case, self.kind, self.mode = case, kind, mode
         self.scope = ("benchmark", case)
-        self.context = EvidenceContext(self.scope, 1, allow_fixture_inputs=True, maintenance_mode=mode)
+        self.context = EvidenceContext(self.scope, 1, allow_fixture_inputs=True, **strategy_flags(mode))
         self.state = DialogueState(task_id=case, version=1, goal="unset", constraints={}, claims=[], evidence=[],
                                    issues=[], completed_subgoals=[], progress={}, budget={"max_steps": 12})
         self.steps = {}
@@ -37,7 +37,7 @@ class Replay:
         semantics = (self.state, self.context.judgments, self.context.receipts, plan.disposition, control, decision)
         nodes = len(self.context.graph.nodes)
         self.steps[key] = semantics, {
-            "dataset": self.case, "event": key, "mode": self.context.maintenance_mode,
+            "dataset": self.case, "event": key, "mode": self.mode,
             "kind": self.kind, "nodes_before": before, "nodes_after": nodes, "control": control.status,
             "action": decision.action, "disposition": plan.disposition,
             "first_search_nodes": plan.maintenance[0].search.nodes if plan.maintenance else 0,
@@ -160,24 +160,29 @@ def t4(replay):
     replay.deliver(replay.context.aliases["corrected"])
 
 
-def replay_rows(repeats, warmups, memory):
+def replay_rows(repeats, warmups, memory, modes=MODES):
     for case, exercise in (("T2", t2), ("T3", t3), ("T4", t4)):
         passes = [("latency", n) for n in range(-warmups, repeats)] + [("phases", 0)]
         if memory:
             passes.append(("memory", 0))
         for kind, repeat in passes:
             result = {}
-            for mode in MODES[::(-1 if repeat % 2 else 1)]:
+            for mode in interleaved(modes, repeat):
                 replay = Replay(case, mode, kind)
                 exercise(replay)
                 result[mode] = replay.steps
             assert result["full"].keys() == result["incremental"].keys()
             for key in result["full"]:
                 full, delta = result["full"][key], result["incremental"][key]
-                assert full[0] == delta[0] and full[1]["count_changes"] == delta[1]["count_changes"], (case, key)
-                if repeat < 0:
-                    continue
-                for _, row in (full, delta):
+                for mode, steps in result.items():
+                    semantics, row = steps[key]
+                    assert full[0] == semantics and full[1]["count_changes"] == row["count_changes"], (case, key, mode)
+                    if mode not in {"full", "full_copy"}:
+                        for field in ("search_nodes", "search_justifications", "search_edges", "rejudged_nodes",
+                                      "rejudged_justifications", "rejudged_edges"):
+                            assert delta[1][field] == row[field], (case, key, mode, field)
+                    if repeat < 0:
+                        continue
                     nodes = row["nodes_after"]
                     actual = "" if delta[1]["fallback"] else delta[1]["first_search_nodes"]
                     yield {**row, "repeat": repeat, "affected_nodes": actual,

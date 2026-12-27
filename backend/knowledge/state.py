@@ -135,12 +135,12 @@ def _register_propositions(ctx: EvidenceContext, result: AgentResult) -> None:
 def _refresh(state: DialogueState, ctx: EvidenceContext, previous: DialogueState,
              before: EvidenceContext):
     ctx.pending_by_receipt.clear()
-    ctx.graph.withdrawn.update(entry.evidence_id for entry in ctx.receipts.values()
+    ctx.graph.set_withdrawn(entry.evidence_id for entry in ctx.receipts.values()
                                if entry.receipt.request_id in ctx.revoked_requests)
     retired = {(result.agent_id, result.result_id) for result in ctx.results.values()
                if result.request_id in ctx.revoked_requests}
     if retired:
-        ctx.graph.withdrawn.update(node.id for node in ctx.graph.nodes.values() if isinstance(node, Claim)
+        ctx.graph.set_withdrawn(node.id for node in ctx.graph.nodes.values() if isinstance(node, Claim)
                                    and (node.source_type, node.source_id) in retired)
     active = [result for result in ctx.results.values() if result.version == ctx.version
               and result.request_id not in ctx.revoked_requests]
@@ -157,7 +157,8 @@ def _refresh(state: DialogueState, ctx: EvidenceContext, previous: DialogueState
     if state.goal == "qa":
         ground_assertions(ctx)
     judged, first = maintain(ctx.graph, ctx.version, ctx.maintenance_mode,
-                              before.graph, before.version, before.judgments)
+                              before.graph, before.version, ctx.judgments, changes=ctx.graph.take_changes(),
+                              verify_changes=ctx.verify_changeset)
     reports = [first]
     current = judged.records
     cards = [x for x in current.values() if x.status == "VERIFIED" and _goal(x) == "valid_pair"]
@@ -167,6 +168,8 @@ def _refresh(state: DialogueState, ctx: EvidenceContext, previous: DialogueState
     graph_before_review = (ctx.graph.snapshot() if ctx.maintenance_mode == "incremental"
                            and (reviews or conjecture_cards) else None)
     counts_before_review = len(ctx.graph.nodes), len(ctx.graph.justifications)
+    if ctx.use_changeset:
+        ctx.graph.begin_changes()
     for result in reviews:
         if state.goal == "solve":
             check_calculation(ctx, result, current)
@@ -174,9 +177,13 @@ def _refresh(state: DialogueState, ctx: EvidenceContext, previous: DialogueState
             review(ctx, result, current)
     for card in conjecture_cards:
         add_proof(ctx, q, "refute", dependencies=(card.id,))
-    if counts_before_review != (len(ctx.graph.nodes), len(ctx.graph.justifications)):
+    review_changes = ctx.graph.take_changes()
+    if counts_before_review != (len(ctx.graph.nodes), len(ctx.graph.justifications)) or (
+        review_changes is not None and review_changes.seeds()
+    ):
         judged, second = maintain(ctx.graph, ctx.version, ctx.maintenance_mode,
-                                    graph_before_review, ctx.version, judged)
+                                    graph_before_review, ctx.version, judged, changes=review_changes,
+                                    verify_changes=ctx.verify_changeset)
         reports.append(second)
         current = judged.records
     ctx.judgments = judged
@@ -279,6 +286,23 @@ def _update_work(state, ctx, current, cards, question):
     state.completed_subgoals = done
 
 
+def copy_for_update(context: EvidenceContext, state: DialogueState, *, replace_public: bool = True):
+    """Stage owned mutable state. Only frozen graph proofs and provenance are shared."""
+    if not context.local_copy:
+        return deepcopy(context), state.model_copy(deep=True)
+
+    graph = context.graph
+    memo = {id(proof): proof for proof in (*graph.justifications.values(), *graph.archived_justifications.values())}
+    if context.judgments is not None:
+        memo.update((id(argument), argument) for argument in context.judgments.arguments.values())
+    graph_copy = graph.snapshot()
+    graph_copy.nodes = deepcopy(graph.nodes, memo)
+    memo[id(graph)] = graph_copy
+    if replace_public:
+        state = state.model_copy(update={"claims": [], "evidence": []})
+    return deepcopy(context, memo), state.model_copy(deep=True)
+
+
 def _unchanged(state, context, event_id, disposition, diagnostic=None) -> UpdatePlan:
     return UpdatePlan(context.scope, context.revision, event_id, disposition, state.model_copy(deep=True),
                       context, (diagnostic,) if diagnostic else ())
@@ -303,7 +327,9 @@ def plan_update(state: DialogueState, event: DialogueEvent, context: EvidenceCon
         return _unchanged(state, context, event.event_id, "invalid", "State has records outside its evidence context")
     if event.type not in {"USER_INPUT", "USER_CONSTRAINT_CHANGED", "AGENT_RESULT", "TOOL_RESULT", "AGENT_ERROR"}:
         return _unchanged(state, context, event.event_id, "invalid", "Event is outside the bounded reducer scope")
-    ctx, updated = deepcopy(context), state.model_copy(deep=True)
+    ctx, updated = copy_for_update(context, state, replace_public=event.type != "USER_CONSTRAINT_CHANGED")
+    if ctx.use_changeset:
+        ctx.graph.begin_changes()
     note = None
     try:
         if event.type == "USER_INPUT":
@@ -334,7 +360,11 @@ def plan_update(state: DialogueState, event: DialogueEvent, context: EvidenceCon
             if req.agent_id != event.source or not isinstance(event.payload.get("error"), str):
                 raise ValueError("Agent error is not attributable to this request")
             note = "Agent execution failed; no mathematical evidence was added"
-        reports = () if event.type == "USER_CONSTRAINT_CHANGED" and note else _refresh(updated, ctx, state, context)
+        if event.type == "USER_CONSTRAINT_CHANGED" and note:
+            ctx.graph.take_changes()
+            reports = ()
+        else:
+            reports = _refresh(updated, ctx, state, context)
     except (TypeError, ValueError) as exc:
         return _unchanged(state, context, event.event_id, "invalid", str(exc))
     disposition = "accepted"
@@ -376,7 +406,9 @@ def plan_fixture_delivery(state: DialogueState, context: EvidenceContext, delive
     if key in context.processed:
         same = context.processed[key][0] == fingerprint
         return _unchanged(state, context, key, "duplicate" if same else "integrity_conflict")
-    ctx, updated = deepcopy(context), state.model_copy(deep=True)
+    ctx, updated = copy_for_update(context, state)
+    if ctx.use_changeset:
+        ctx.graph.begin_changes()
     eid = record_id(ctx.scope, "delivery", state.version, delivery_id)
     ctx.graph.add(Evidence(id=eid, version=state.version, source_type="delivery", source_id=key,
                            content={"goal_key": "delivered", "fixture_only": True}, status="PENDING",

@@ -1,0 +1,13 @@
+shape,size,target,density,alternatives,update,dataset,seed,target_node,initial_proofs,initial_edges,ledger_copy,state_copy,synthetic_copy,bfs,verdict_projection,rejudge,public_projection,search_nodes,search_justifications,search_edges,rejudged_nodes,rejudged_justifications,rejudged_edges,count_changes,fallback,seed_source,mode,kind,repeat,affected_nodes,affected_proofs,affected_edges,affected_ratio,consistent,snapshot_copy,diff,basis
+fanout,1000,0.01,0,2,withdraw,graph,8474,246,999,999,52785000,6603300,59400800,7200,20600,53700,7109600,1,0,0,1,1,1,1,,changeset,changeset,phases,0,1,0,0,0.001,True,,,
+fanout,1000,0.01,0,2,withdraw,graph,8474,246,999,999,15896600,73500,16723500,10200,24500,70200,7076000,1,0,0,1,1,1,1,,scan,copy,phases,0,1,0,0,0.001,True,119600,1862800,
+fanout,1000,0.01,0,2,withdraw,graph,8474,246,999,999,18210100,47100,19621400,9100,30000,121900,9533500,1,0,0,1,1,1,1,,changeset,combined,phases,0,1,0,0,0.001,True,120100,,
+fanout,1000,0.01,0,2,withdraw,graph,8474,246,999,999,17182100,34300,18109700,,13705100,24176100,7290400,0,0,0,1000,999,999,1,,none,full_copy,phases,0,1,0,0,0.001,True,267600,,6885100
+fanout,1000,0.01,0,2,withdraw,graph,8474,246,999,999,54373000,6886600,61269000,,11455700,19642400,11907400,0,0,0,1000,999,999,1,,none,full,phases,0,1,0,0,0.001,True,,,5465600
+fanout,1000,0.01,0,2,withdraw,graph,8474,246,999,999,47345800,7464300,54820400,11100,84000,282400,50160000,1,0,0,1,1,1,1,,scan,incremental,phases,0,1,0,0,0.001,True,,1358900,
+fanout,1000,0.01,0,2,withdraw,graph,8751,492,999,999,16141800,36900,16755300,13800,36000,96000,7840800,1,0,0,1,1,1,1,,scan,copy,phases,0,1,0,0,0.001,True,146100,1208900,
+fanout,1000,0.01,0,2,withdraw,graph,8751,492,999,999,14710500,34400,15286100,7000,20900,60300,8025000,1,0,0,1,1,1,1,,changeset,combined,phases,0,1,0,0,0.001,True,115900,,
+fanout,1000,0.01,0,2,withdraw,graph,8751,492,999,999,15902300,31200,16446900,,14187400,22529800,6563700,0,0,0,1000,999,999,1,,none,full_copy,phases,0,1,0,0,0.001,True,126600,,5661100
+fanout,1000,0.01,0,2,withdraw,graph,8751,492,999,999,92925500,10537800,103474800,,10201200,20625800,8885300,0,0,0,1000,999,999,1,,none,full,phases,0,1,0,0,0.001,True,,,6041300
+fanout,1000,0.01,0,2,withdraw,graph,8751,492,999,999,55287000,8999700,64298500,11600,26900,55000,9348200,1,0,0,1,1,1,1,,scan,incremental,phases,0,1,0,0,0.001,True,,3041400,
+fanout,1000,0.01,0,2,withdraw,graph,8751,492,999,999,56969000,7260800,64239400,9000,21300,45200,9636000,1,0,0,1,1,1,1,,changeset,changeset,phases,0,1,0,0,0.001,True,,,

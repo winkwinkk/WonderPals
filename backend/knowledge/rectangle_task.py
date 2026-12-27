@@ -86,7 +86,8 @@ def revise(state: DialogueState, ctx: EvidenceContext, event: DialogueEvent) -> 
     ctx.version_history[state.version] = RevisionAudit(event.event_id, state.model_copy(deep=True),
                                                        frozenset(affected), search, audit_reason)
     # The BFS is a dependency audit. Only the replaced premises are retired here.
-    ctx.graph.withdrawn.update(seeds)
+    ctx.graph.set_withdrawn(seeds)
+    ctx.graph.change_version(ctx.version, ctx.version + 1)
     ctx.version += 1
     state.version = ctx.version
     state.completed_subgoals = []
