@@ -1,0 +1,1058 @@
+{
+  "run_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0",
+  "tool_source": "official_python_mcp_sdk_direct_stdio",
+  "wonderpals_dsh_runtime": false,
+  "tools_discovered": [
+    "compare_decimal",
+    "equivalent_decimal",
+    "rectangle_from_perimeter",
+    "rectangle_metrics",
+    "verify_same_perimeter_counterexample"
+  ],
+  "case_count": 18,
+  "mode": "offline_reference",
+  "model_status": "not_run",
+  "model_metrics": null,
+  "tool_metrics": {
+    "tool_choice_ok": {
+      "passed": 18,
+      "evaluated": 18
+    },
+    "tool_result_ok": {
+      "passed": 18,
+      "evaluated": 18
+    }
+  },
+  "adapter_metrics": {
+    "parsed": {
+      "passed": 18,
+      "evaluated": 18
+    },
+    "verdict_ok": {
+      "passed": 18,
+      "evaluated": 18
+    },
+    "projection_ok": {
+      "passed": 18,
+      "evaluated": 18
+    },
+    "evidence_complete": {
+      "passed": 18,
+      "evaluated": 18
+    },
+    "diagnosis_ok": {
+      "passed": 18,
+      "evaluated": 18
+    }
+  },
+  "tool_attempts": 17,
+  "tool_failures": 1,
+  "tool_retries": 0,
+  "model_attempts": 0,
+  "model_failures": 0,
+  "model_retries": 0,
+  "rows": [
+    {
+      "id": "U01",
+      "topic": "decimal_order",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 2,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/2",
+        "tool": "compare_decimal",
+        "arguments": {
+          "left": "0.709",
+          "right": "0.71"
+        },
+        "unit": null,
+        "is_error": false,
+        "structured_result": {
+          "comparison": -1
+        },
+        "request_id": "request-U01",
+        "task_id": "unseen-U01",
+        "version": 1,
+        "source_event_id": "tool-event-2",
+        "tool_result_id": "receipt-2",
+        "evidence_id": "receipt:e37a040c315004fd492e56fdafae0567351e07647bfca1b747c359da93496180"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "incorrect",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "refuted",
+      "references": [
+        "target-U01"
+      ],
+      "tool_result_ids": [
+        "receipt-2"
+      ],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "把 0.71 写成 0.710。709 个千分之一比 710 个千分之一少，所以 0.709 < 0.71。",
+      "self_check": "把两个小数都写成三位小数，你会先看哪个数位？",
+      "error_step": {
+        "source_id": "original-U01",
+        "quote": "709 比 71 大"
+      },
+      "error_reason": "原步骤直接比较了小数部分的整数写法，两个数的千分位还没有对齐。"
+    },
+    {
+      "id": "U02",
+      "topic": "decimal_order",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 3,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/3",
+        "tool": "compare_decimal",
+        "arguments": {
+          "left": "3.080",
+          "right": "3.008"
+        },
+        "unit": null,
+        "is_error": false,
+        "structured_result": {
+          "comparison": 1
+        },
+        "request_id": "request-U02",
+        "task_id": "unseen-U02",
+        "version": 1,
+        "source_event_id": "tool-event-3",
+        "tool_result_id": "receipt-3",
+        "evidence_id": "receipt:a719279596f7f226471fd335cbbfc263c2a7ecbaaa4ef88e4a302a22faf7083f"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "correct",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "report_only",
+      "references": [
+        "target-U02"
+      ],
+      "tool_result_ids": [
+        "receipt-3"
+      ],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "整数位都是 3，十分位都是 0。百分位一个是 8，一个是 0，所以 3.080 更大。",
+      "self_check": "两个数第一次出现不同的是哪一位？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U03",
+      "topic": "decimal_order",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 4,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/4",
+        "tool": "compare_decimal",
+        "arguments": {
+          "left": "1.09",
+          "right": "1.9"
+        },
+        "unit": null,
+        "is_error": false,
+        "structured_result": {
+          "comparison": -1
+        },
+        "request_id": "request-U03",
+        "task_id": "unseen-U03",
+        "version": 1,
+        "source_event_id": "tool-event-4",
+        "tool_result_id": "receipt-4",
+        "evidence_id": "receipt:f834726371e6ce55f778f0f4364331930418cd9c2d41669d4c0d508f3ecc4c0d"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "incorrect",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "refuted",
+      "references": [
+        "target-U03"
+      ],
+      "tool_result_ids": [
+        "receipt-4"
+      ],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "1.9 可以写成 1.90。十分位 9 比 0 大，所以 1.09 < 1.9。这里只有答案，暂时不知道你是怎样想的。",
+      "self_check": "你能把 1.9 写成两位小数吗？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U04",
+      "topic": "decimal_equivalence",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 5,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/5",
+        "tool": "equivalent_decimal",
+        "arguments": {
+          "left": "6.0700",
+          "right": "6.07"
+        },
+        "unit": null,
+        "is_error": false,
+        "structured_result": {
+          "equivalent": true,
+          "rule": "trailing_zeros"
+        },
+        "request_id": "request-U04",
+        "task_id": "unseen-U04",
+        "version": 1,
+        "source_event_id": "tool-event-5",
+        "tool_result_id": "receipt-5",
+        "evidence_id": "receipt:42c49f635ebfc998907e6067545db1fe37141642b6922664829f5f3e85f7c672"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "correct",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "report_only",
+      "references": [
+        "target-U04"
+      ],
+      "tool_result_ids": [
+        "receipt-5"
+      ],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "小数末尾的两个 0 不改变数值，两个数都表示 6 又 7 个百分之一。",
+      "self_check": "6.070 去掉末尾的 0 后是多少？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U05",
+      "topic": "decimal_equivalence",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 6,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/6",
+        "tool": "equivalent_decimal",
+        "arguments": {
+          "left": "1.03",
+          "right": "1.30"
+        },
+        "unit": null,
+        "is_error": false,
+        "structured_result": {
+          "equivalent": false,
+          "rule": "not_equivalent"
+        },
+        "request_id": "request-U05",
+        "task_id": "unseen-U05",
+        "version": 1,
+        "source_event_id": "tool-event-6",
+        "tool_result_id": "receipt-6",
+        "evidence_id": "receipt:dd88f09e57b94f36ac705261698c41db366a11f35148c305e86b88c19ee8aa12"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "incorrect",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "refuted",
+      "references": [
+        "target-U05"
+      ],
+      "tool_result_ids": [
+        "receipt-6"
+      ],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "这两个数的十分位不同，分别是 0 和 3，所以 1.03 和 1.30 不等值。",
+      "self_check": "你能说出两个数各有几个十分之一吗？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U06",
+      "topic": "decimal_equivalence",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 7,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/7",
+        "tool": "equivalent_decimal",
+        "arguments": {
+          "left": "00.450",
+          "right": "0.45"
+        },
+        "unit": null,
+        "is_error": false,
+        "structured_result": {
+          "equivalent": true,
+          "rule": "numeric_equivalence"
+        },
+        "request_id": "request-U06",
+        "task_id": "unseen-U06",
+        "version": 1,
+        "source_event_id": "tool-event-7",
+        "tool_result_id": "receipt-7",
+        "evidence_id": "receipt:d11b76b96a639343141cbd6ffe9b50b965e20c324676babb7e5c379f06d9d32a"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "correct",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "report_only",
+      "references": [
+        "target-U06"
+      ],
+      "tool_result_ids": [
+        "receipt-7"
+      ],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "整数部分开头多写的 0 和小数末尾的 0 都不改变数值，两个数都等于 0.45。",
+      "self_check": "去掉 00.450 开头和末尾多写的 0，哪几位保留？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U07",
+      "topic": "rectangle_metrics",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 8,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/8",
+        "tool": "rectangle_metrics",
+        "arguments": {
+          "length": 8,
+          "width": 3
+        },
+        "unit": "cm",
+        "is_error": false,
+        "structured_result": {
+          "length": 8,
+          "width": 3,
+          "perimeter": 22,
+          "area": 24
+        },
+        "request_id": "request-U07",
+        "task_id": "unseen-U07",
+        "version": 1,
+        "source_event_id": "tool-event-8",
+        "tool_result_id": "receipt-8",
+        "evidence_id": "receipt:e5aaea754cfbd903ddd17da807b6ac89625a7e2118cb0253bd79f7916efcd0a5"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "correct",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "report_only",
+      "references": [
+        "target-U07"
+      ],
+      "tool_result_ids": [
+        "receipt-8"
+      ],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "围一圈的长度是 (8+3)×2=22 厘米，盖满里面要 8×3=24 个一平方厘米的小方格。",
+      "self_check": "22 和 24 各自应该带哪个单位？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U08",
+      "topic": "rectangle_metrics",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 9,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/9",
+        "tool": "rectangle_metrics",
+        "arguments": {
+          "length": 7,
+          "width": 2
+        },
+        "unit": "cm",
+        "is_error": false,
+        "structured_result": {
+          "length": 7,
+          "width": 2,
+          "perimeter": 18,
+          "area": 14
+        },
+        "request_id": "request-U08",
+        "task_id": "unseen-U08",
+        "version": 1,
+        "source_event_id": "tool-event-9",
+        "tool_result_id": "receipt-9",
+        "evidence_id": "receipt:9a2baedd8e0cf6e706e447d88a7f389fa35cbbdef722f8e6fb87505df5202986"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "incorrect",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "refuted",
+      "references": [
+        "target-U08"
+      ],
+      "tool_result_ids": [
+        "receipt-9"
+      ],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "(7+2)×2=18 量的是围一圈的长度；里面的小方格一共有 7×2=14 个。",
+      "self_check": "哪一个算式量边线，哪一个算式数方格？",
+      "error_step": {
+        "source_id": "original-U08",
+        "quote": "用 (7+2)×2 求面积"
+      },
+      "error_reason": "这一步把求周长的算式用在了面积上。"
+    },
+    {
+      "id": "U09",
+      "topic": "rectangle_metrics",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 10,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/10",
+        "tool": "rectangle_metrics",
+        "arguments": {
+          "length": 9,
+          "width": 4
+        },
+        "unit": "cm",
+        "is_error": false,
+        "structured_result": {
+          "length": 9,
+          "width": 4,
+          "perimeter": 26,
+          "area": 36
+        },
+        "request_id": "request-U09",
+        "task_id": "unseen-U09",
+        "version": 1,
+        "source_event_id": "tool-event-10",
+        "tool_result_id": "receipt-10",
+        "evidence_id": "receipt:c40d8a1aa41087b032a4a53e908317457b269f6c6e1c73defde0abcff7e72b1c"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "incorrect",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "refuted",
+      "references": [
+        "target-U09"
+      ],
+      "tool_result_ids": [
+        "receipt-10"
+      ],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "周长 26 厘米正确。每行 9 个小方格，共 4 行，面积是 36 平方厘米。想定位哪一步错了，需要看你的算式。",
+      "self_check": "你能用一行有几个方格、共有几行来复查吗？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U10",
+      "topic": "rectangle_from_perimeter",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 11,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/11",
+        "tool": "rectangle_from_perimeter",
+        "arguments": {
+          "length": 8,
+          "perimeter": 30
+        },
+        "unit": "cm",
+        "is_error": false,
+        "structured_result": {
+          "length": 8,
+          "width": 7,
+          "perimeter": 30,
+          "area": 56
+        },
+        "request_id": "request-U10",
+        "task_id": "unseen-U10",
+        "version": 1,
+        "source_event_id": "tool-event-11",
+        "tool_result_id": "receipt-11",
+        "evidence_id": "receipt:8ff1579ff239ec98b98ef16db013dfc003685d7f0086d8f46d8889e43887b082"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "correct",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "ready",
+      "references": [
+        "target-U10"
+      ],
+      "tool_result_ids": [
+        "receipt-11"
+      ],
+      "artifact_type": "review",
+      "artifact": {
+        "target_id": "target-U10",
+        "verdict": "confirmed"
+      },
+      "explanation": "周长的一半是长加宽，也就是 15 厘米。减去长得宽 7 厘米，面积是 8×7=56 平方厘米。",
+      "self_check": "把 8 和 7 代回周长算式，会得到 30 吗？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U11",
+      "topic": "rectangle_from_perimeter",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 12,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/12",
+        "tool": "rectangle_from_perimeter",
+        "arguments": {
+          "length": 9,
+          "perimeter": 34
+        },
+        "unit": "cm",
+        "is_error": false,
+        "structured_result": {
+          "length": 9,
+          "width": 8,
+          "perimeter": 34,
+          "area": 72
+        },
+        "request_id": "request-U11",
+        "task_id": "unseen-U11",
+        "version": 1,
+        "source_event_id": "tool-event-12",
+        "tool_result_id": "receipt-12",
+        "evidence_id": "receipt:18ac411bbc3a0523ce6a4cc78860d03f07f54e547ffa8f651bb7627416efd06a"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "incorrect",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "ready",
+      "references": [
+        "target-U11"
+      ],
+      "tool_result_ids": [
+        "receipt-12"
+      ],
+      "artifact_type": "calculation",
+      "artifact": {
+        "length": 9,
+        "width": 8,
+        "perimeter": 34,
+        "area": 72
+      },
+      "explanation": "34÷2=17，表示一条长加一条宽。17−9=8，所以面积是 9×8=72 平方厘米。",
+      "self_check": "如果宽是 9 厘米，按四条边算的周长会是多少？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U12",
+      "topic": "counterexample_valid",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 13,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/13",
+        "tool": "verify_same_perimeter_counterexample",
+        "arguments": {
+          "first_length": 7,
+          "first_width": 5,
+          "second_length": 8,
+          "second_width": 4,
+          "target_perimeter": 24
+        },
+        "unit": "cm",
+        "is_error": false,
+        "structured_result": {
+          "first": {
+            "length": 7,
+            "width": 5,
+            "perimeter": 24,
+            "area": 35
+          },
+          "second": {
+            "length": 8,
+            "width": 4,
+            "perimeter": 24,
+            "area": 32
+          },
+          "target_perimeter": 24,
+          "matches_target_perimeter": true,
+          "areas_differ": true,
+          "is_counterexample": true,
+          "reason": "different_areas"
+        },
+        "request_id": "request-U12",
+        "task_id": "unseen-U12",
+        "version": 1,
+        "source_event_id": "tool-event-13",
+        "tool_result_id": "receipt-13",
+        "evidence_id": "receipt:83956239efd6ab1d36a59a80f0c1d5cc65be621bdefa367b9fe14c72ca4034b5"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "correct",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "ready",
+      "references": [
+        "target-U12"
+      ],
+      "tool_result_ids": [
+        "receipt-13"
+      ],
+      "artifact_type": "review",
+      "artifact": {
+        "target_id": "target-U12",
+        "verdict": "confirmed"
+      },
+      "explanation": "两组长加宽都是 12，周长都是 24 厘米。面积一个是 35，一个是 32，所以这是有效反例。",
+      "self_check": "你能再试一组长加宽等于 12 的边长吗？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U13",
+      "topic": "counterexample_invalid_equal_area",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 14,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/14",
+        "tool": "verify_same_perimeter_counterexample",
+        "arguments": {
+          "first_length": 8,
+          "first_width": 4,
+          "second_length": 4,
+          "second_width": 8,
+          "target_perimeter": 24
+        },
+        "unit": "cm",
+        "is_error": false,
+        "structured_result": {
+          "first": {
+            "length": 8,
+            "width": 4,
+            "perimeter": 24,
+            "area": 32
+          },
+          "second": {
+            "length": 4,
+            "width": 8,
+            "perimeter": 24,
+            "area": 32
+          },
+          "target_perimeter": 24,
+          "matches_target_perimeter": true,
+          "areas_differ": false,
+          "is_counterexample": false,
+          "reason": "equal_area"
+        },
+        "request_id": "request-U13",
+        "task_id": "unseen-U13",
+        "version": 1,
+        "source_event_id": "tool-event-14",
+        "tool_result_id": "receipt-14",
+        "evidence_id": "receipt:693a74b3f6dd59fd42480849d4e5eb6f54add0da0dc00f8135ffb18f3f74a15e"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "incorrect",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "refuted",
+      "references": [
+        "target-U13"
+      ],
+      "tool_result_ids": [
+        "receipt-14"
+      ],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "两组周长都是 24 厘米，但面积都是 32 平方厘米。交换长和宽只像把长方形转了个方向。",
+      "self_check": "交换长和宽以后，乘出来的面积会变吗？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U14",
+      "topic": "counterexample_invalid_perimeter",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 15,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/15",
+        "tool": "verify_same_perimeter_counterexample",
+        "arguments": {
+          "first_length": 7,
+          "first_width": 5,
+          "second_length": 10,
+          "second_width": 3,
+          "target_perimeter": 24
+        },
+        "unit": "cm",
+        "is_error": false,
+        "structured_result": {
+          "first": {
+            "length": 7,
+            "width": 5,
+            "perimeter": 24,
+            "area": 35
+          },
+          "second": {
+            "length": 10,
+            "width": 3,
+            "perimeter": 26,
+            "area": 30
+          },
+          "target_perimeter": 24,
+          "matches_target_perimeter": false,
+          "areas_differ": true,
+          "is_counterexample": false,
+          "reason": "perimeter_mismatch"
+        },
+        "request_id": "request-U14",
+        "task_id": "unseen-U14",
+        "version": 1,
+        "source_event_id": "tool-event-15",
+        "tool_result_id": "receipt-15",
+        "evidence_id": "receipt:0b222374a3147c5dcca806656dd7245bf6a5a22274ec937d6523c45bd4699e6c"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "incorrect",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "refuted",
+      "references": [
+        "target-U14"
+      ],
+      "tool_result_ids": [
+        "receipt-15"
+      ],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "面积确实不同，可是第二组周长是 26 厘米，和要求的 24 厘米不同，先决条件没有满足。",
+      "self_check": "怎样检查第二组的四条边合起来是多少？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U15",
+      "topic": "revision",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 16,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/16",
+        "tool": "rectangle_from_perimeter",
+        "arguments": {
+          "length": 7,
+          "perimeter": 30
+        },
+        "unit": "cm",
+        "is_error": false,
+        "structured_result": {
+          "length": 7,
+          "width": 8,
+          "perimeter": 30,
+          "area": 56
+        },
+        "request_id": "request-U15",
+        "task_id": "unseen-U15",
+        "version": 2,
+        "source_event_id": "tool-event-16",
+        "tool_result_id": "receipt-16",
+        "evidence_id": "receipt:f1de27eec63e8c22ea08e1cf207b81f3b105254a4cc64b4ed5121ae386bb468f"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "correct",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "ready",
+      "references": [
+        "target-U15"
+      ],
+      "tool_result_ids": [
+        "receipt-16"
+      ],
+      "artifact_type": "calculation",
+      "artifact": {
+        "length": 7,
+        "width": 8,
+        "perimeter": 30,
+        "area": 56
+      },
+      "explanation": "旧题得出的宽 6 厘米对应周长 26。现在周长是 30，宽应该是 15−7=8 厘米，面积是 56 平方厘米。",
+      "self_check": "哪一个条件变了，哪一个条件保持不变？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U16",
+      "topic": "decimal_correction",
+      "tool_choice_ok": true,
+      "tool_outcome": "success",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 17,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/17",
+        "tool": "compare_decimal",
+        "arguments": {
+          "left": "0.68",
+          "right": "0.7"
+        },
+        "unit": null,
+        "is_error": false,
+        "structured_result": {
+          "comparison": -1
+        },
+        "request_id": "request-U16",
+        "task_id": "unseen-U16",
+        "version": 1,
+        "source_event_id": "tool-event-17",
+        "tool_result_id": "receipt-17",
+        "evidence_id": "receipt:41e349d2c5949c2acd6e1c07120c8174a3921df5ead7009243743819d36a0107"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "incorrect",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "ready",
+      "references": [
+        "target-U16"
+      ],
+      "tool_result_ids": [
+        "receipt-17"
+      ],
+      "artifact_type": "correction",
+      "artifact": {
+        "target_id": "target-U16",
+        "predicate": {
+          "kind": "decimal_compare",
+          "left": "0.68",
+          "right": "0.7",
+          "op": "lt"
+        }
+      },
+      "explanation": "0.7 就是 0.70。比较 68 个和 70 个百分之一，68 个更少，所以 0.68 < 0.7。",
+      "self_check": "0.7 里有几个百分之一？",
+      "error_step": {
+        "source_id": "original-U16",
+        "quote": "68 比 7 大"
+      },
+      "error_reason": "原算式比较了小数部分的整数写法，0.7 需要先写成 0.70 来对齐。"
+    },
+    {
+      "id": "U17",
+      "topic": "tool_failure",
+      "tool_choice_ok": true,
+      "tool_outcome": "tool_error",
+      "tool_result_ok": true,
+      "tool_attempts": 1,
+      "tool_trace": {
+        "rpc_id": 18,
+        "call_id": "role-model-d5e6ea3f324341ddb10e23930ffc05f0/stdio/18",
+        "tool": "rectangle_metrics",
+        "arguments": {
+          "length": 11,
+          "width": 0
+        },
+        "unit": "cm",
+        "is_error": true,
+        "structured_result": null,
+        "request_id": "request-U17",
+        "task_id": "unseen-U17",
+        "version": 1,
+        "source_event_id": "tool-event-18"
+      },
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "needs_evidence",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "needs_evidence",
+      "references": [
+        "target-U17"
+      ],
+      "tool_result_ids": [],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "这次工具调用没有返回可用结果，周长和面积暂时待核验。请先核对输入的长和宽。",
+      "self_check": "这道题的边长应该是哪两个正整数？",
+      "error_step": null,
+      "error_reason": null
+    },
+    {
+      "id": "U18",
+      "topic": "missing_evidence",
+      "tool_choice_ok": true,
+      "tool_outcome": "withheld",
+      "tool_result_ok": true,
+      "tool_attempts": 0,
+      "tool_trace": null,
+      "report_source": "hand_authored_reference",
+      "model_attempts": 0,
+      "model_retries": 0,
+      "model": null,
+      "parsed": true,
+      "verdict": "needs_evidence",
+      "verdict_ok": true,
+      "projection_ok": true,
+      "evidence_complete": true,
+      "diagnosis_ok": true,
+      "outcome": "needs_evidence",
+      "references": [
+        "target-U18"
+      ],
+      "tool_result_ids": [],
+      "artifact_type": null,
+      "artifact": null,
+      "explanation": "目前没有可以引用的复算结果，所以结论暂时待核验。我们可以先确认周长和面积各用哪个算式。",
+      "self_check": "周长和面积分别是什么单位？",
+      "error_step": null,
+      "error_reason": null
+    }
+  ]
+}
