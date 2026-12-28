@@ -50,11 +50,14 @@ class MathMcpClient:
 
     def __exit__(self, *exc):
         try:
-            return self._stack.__exit__(*exc)
+            # Close the transport normally; don't inject a caller's exception
+            # into SDK task groups, which would wrap it in an ExceptionGroup.
+            self._stack.close()
+            return False
         finally:
             self._session = None
 
-    def call(self, request, tool_name, arguments, *, receipt_id=None):
+    def call(self, request, tool_name, arguments, *, receipt_id=None, unit=None):
         if self._session is None:
             raise RuntimeError("MCP client is closed")
         if tool_name not in self.tools:
@@ -70,7 +73,7 @@ class MathMcpClient:
                 "request_id": request.request_id, "tool_name": tool_name, "arguments": arguments,
                 "result": response.structuredContent or {}, "error": error}})
         self._captures[event_id] = Capture((request.run_id, request.task_id), request.version,
-            event_id, request.request_id, call_id, "mcp_stdio")
+            event_id, request.request_id, call_id, "mcp_stdio", unit)
         self._events[event_id] = event.model_copy(deep=True)
         self.audit.append({"call_id": call_id, "event": event.model_dump(mode="json"), "raw_response": raw})
         return event

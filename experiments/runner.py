@@ -36,6 +36,10 @@ class Recorder:
     def execute_agent(self, request):
         return self.runtime.execute_agent(request)
 
+    def take_tool_events(self, request_id):
+        take = self.runtime.take_tool_events if callable(getattr(type(self.runtime), "take_tool_events", None)) else None
+        return take(request_id) if take is not None else []
+
     def log_event(self, event):
         self.events.append(event.model_dump(mode="json"))
         self.runtime.log_event(event)
@@ -195,7 +199,7 @@ def play(engine: Engine, report, eligible):
         if not batch:
             raise RuntimeError("缺少执行记录")
         executions = [e for e in batch if e["type"] in {
-            "AGENT_RESULT", "AGENT_ERROR", "NO_CANDIDATE"
+            "AGENT_RESULT", "AGENT_REPORT", "AGENT_ERROR", "NO_CANDIDATE"
         } and "decision" in e["payload"]]
         if len(executions) != 1:
             raise RuntimeError("每步必须有且仅有一条调度执行记录")

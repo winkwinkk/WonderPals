@@ -9,6 +9,8 @@ from pydantic import PositiveInt
 from backend.orchestration.engine import Engine
 from backend.shared.common import AgentId, Contract
 from backend.shared.runtime import DialogueEvent, SessionSnapshot
+from backend.runtime.session import SessionConflict, StepInProgress
+from backend.runtime.evidence_session import EvidenceUpdateRejected
 from .feedback import Feedback, describe
 
 POST_PATHS = ("/sessions/{id}/messages", "/sessions/{id}/step", "/sessions/{id}/stop")
@@ -23,6 +25,16 @@ class Message(Contract):
 
 def build_router(engine: Engine, resolve_run_id: Callable[[str], str]) -> APIRouter:
     router = APIRouter(tags=["control"])
+
+    def perform(operation, *args):
+        try:
+            return operation(*args)
+        except StepInProgress:
+            raise HTTPException(409, "正在执行这次讨论，请等待结果") from None
+        except SessionConflict:
+            raise HTTPException(409, "会话已更新，请刷新后重试") from None
+        except EvidenceUpdateRejected:
+            raise HTTPException(422, "暂不支持这道题或条件表述，请检查题目后重试") from None
 
     def resolve(id):
         try:
@@ -68,15 +80,15 @@ def build_router(engine: Engine, resolve_run_id: Callable[[str], str]) -> APIRou
 
     @router.post(POST_PATHS[0])
     def messages(id: str, message: Message) -> SessionSnapshot:
-        return submit(id, message)
+        return perform(submit, id, message)
 
     @router.post(POST_PATHS[1])
     def step(id: str) -> SessionSnapshot:
-        return engine.step(resolve(id))
+        return perform(engine.step, resolve(id))
 
     @router.post(POST_PATHS[2])
     def stop(id: str) -> SessionSnapshot:
-        return submit(id)
+        return perform(submit, id)
 
     @router.get("/sessions/{id}/feedback")
     def feedback(id: str) -> Feedback:

@@ -83,7 +83,8 @@ def _accept_result(ctx: EvidenceContext, event: DialogueEvent, goal: str) -> Non
                                         strict=True)
     req = _request(ctx, result.request_id, event)
     if (result.agent_id != req.agent_id or event.source != req.agent_id or result.version != req.version
-            or result.error is not None or result.result_id in ctx.results or result.artifact is None
+            or result.error is not None or result.disposition != "ready"
+            or result.result_id in ctx.results or result.result_id in ctx.reports or result.artifact is None
             or result.result_id in ctx.aliases or result.result_id in ctx.graph.nodes
             or len(set(result.tool_result_ids)) != len(result.tool_result_ids)):
         raise ValueError("Agent result does not match its request or is duplicated")
@@ -110,6 +111,24 @@ def _accept_result(ctx: EvidenceContext, event: DialogueEvent, goal: str) -> Non
             raise ValueError("Correction requires a rejected decimal claim in the current version")
     ctx.results[result.result_id] = result
     ctx.result_events[result.result_id] = event.event_id
+
+
+def _accept_report(ctx: EvidenceContext, event: DialogueEvent) -> None:
+    data = dict(event.payload)
+    decision = data.pop("decision", None)
+    result = AgentResult.model_validate(data, strict=True)
+    req = _request(ctx, result.request_id, event)
+    if (result.agent_id != req.agent_id or event.source != req.agent_id or result.version != req.version
+            or result.error is not None or result.disposition == "ready" or not result.report
+            or result.artifact_type is not None or result.artifact is not None or result.proposed_claims
+            or result.result_id in ctx.results or result.result_id in ctx.reports
+            or result.result_id in ctx.aliases or result.result_id in ctx.graph.nodes):
+        raise ValueError("Report does not match a normal non-artifact outcome")
+    if decision is not None:
+        d = ScheduleDecision.model_validate(decision, strict=True)
+        if (d.version, d.agent_id, d.action, d.target_id) != (req.version, req.agent_id, req.action, req.target_id):
+            raise ValueError("Report decision does not match request")
+    ctx.reports[result.result_id] = result
 
 
 def _register_propositions(ctx: EvidenceContext, result: AgentResult) -> None:
@@ -325,14 +344,22 @@ def plan_update(state: DialogueState, event: DialogueEvent, context: EvidenceCon
         return _unchanged(state, context, event.event_id, "stale", "Inactive task version")
     if any(record.id not in context.graph.nodes for record in state.claims + state.evidence):
         return _unchanged(state, context, event.event_id, "invalid", "State has records outside its evidence context")
-    if event.type not in {"USER_INPUT", "USER_CONSTRAINT_CHANGED", "AGENT_RESULT", "TOOL_RESULT", "AGENT_ERROR"}:
+    if event.type not in {"USER_INPUT", "USER_CONSTRAINT_CHANGED", "USER_STOP", "NO_CANDIDATE",
+                          "AGENT_RESULT", "AGENT_REPORT", "TOOL_RESULT", "AGENT_ERROR"}:
         return _unchanged(state, context, event.event_id, "invalid", "Event is outside the bounded reducer scope")
     ctx, updated = copy_for_update(context, state, replace_public=event.type != "USER_CONSTRAINT_CHANGED")
     if ctx.use_changeset:
         ctx.graph.begin_changes()
     note = None
     try:
-        if event.type == "USER_INPUT":
+        if event.type == "USER_STOP":
+            if event.source != "student":
+                raise ValueError("Expected a student stop event")
+            updated.progress.stopped = True
+        elif event.type == "NO_CANDIDATE":
+            if event.source != "engine":
+                raise ValueError("Expected an engine scheduling event")
+        elif event.type == "USER_INPUT":
             content = event.payload.get("text")
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("Expected text for user input")
@@ -355,6 +382,8 @@ def plan_update(state: DialogueState, event: DialogueEvent, context: EvidenceCon
             note = _accept_receipt(ctx, event, capture)
         elif event.type == "AGENT_RESULT":
             _accept_result(ctx, event, updated.goal)
+        elif event.type == "AGENT_REPORT":
+            _accept_report(ctx, event)
         else:
             req = _request(ctx, event.payload.get("request_id"), event)
             if req.agent_id != event.source or not isinstance(event.payload.get("error"), str):

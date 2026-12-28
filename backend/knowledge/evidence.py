@@ -472,6 +472,7 @@ class EvidenceContext:
     seen_receipt_ids: set[str] = field(default_factory=set)
     call_ids: set[str] = field(default_factory=set)
     results: dict[str, AgentResult] = field(default_factory=dict)
+    reports: dict[str, AgentResult] = field(default_factory=dict)
     result_events: dict[str, str] = field(default_factory=dict)
     pending_by_receipt: dict[str, set[str]] = field(default_factory=dict)
     processed: dict[str, tuple[str, Disposition]] = field(default_factory=dict)

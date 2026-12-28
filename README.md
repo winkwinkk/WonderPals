@@ -1,6 +1,6 @@
 # WonderPals · 奇趣学伴
 
-面向小学数学的多智能体学习系统。已完成调度编排、B 的证据维护与数学工具，以及 T2/T3/T4 的真实 B + 本地 MCP 集成验证。真实模型执行、生产会话存储和 Web 页面等待 C 接入。
+面向小学数学的多智能体学习系统。已完成调度编排、B 的证据维护与数学工具，以及 T2/T3/T4 的真实 B + 本地 MCP 集成验证。已接入 C 的 DSH 执行接口和内存会话，真实模型回答验收、数据库持久化及 Web 页面仍待后续联调。
 
 ## 分工
 
@@ -27,3 +27,5 @@ requirements-mcp.txt 包含公共依赖和固定版本 MCP SDK。实验使用脚
 - [批跑配置、接口与使用说明](experiments/README.md)
 - [真实 MCP 接入结果](experiments/MCP_Integration_Report.md)
 - [面向学生的状态提示](docs/Student_Feedback.md)
+
+- [A/B/C 运行接口接线与正常报告语义](docs/ABC_Runtime_Integration.md)
