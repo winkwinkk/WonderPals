@@ -1,0 +1,882 @@
+{
+  "fixture": "Synthetic unseen problems with hand-authored oracles, frozen before execution.",
+  "purpose": "Official MCP SDK direct stdio and offline role adapter verification.",
+  "cases": [
+    {
+      "id": "U01",
+      "topic": "decimal_order",
+      "task": {
+        "action": "VERIFY",
+        "goal": "qa",
+        "goal_key": null,
+        "question": "核对：0.709 大于 0.71。",
+        "proposition": {
+          "kind": "decimal_compare",
+          "left": "0.709",
+          "right": "0.71",
+          "op": "gt"
+        },
+        "constraints": {
+          "left": "0.709",
+          "right": "0.71"
+        },
+        "original_reasoning": "709 比 71 大，所以 0.709 大于 0.71。"
+      },
+      "expected": {
+        "tool": "compare_decimal",
+        "arguments": {
+          "left": "0.709",
+          "right": "0.71"
+        },
+        "unit": null,
+        "tool_outcome": "success",
+        "structured_result": {
+          "comparison": -1
+        },
+        "verdict": "incorrect",
+        "disposition": "refuted",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "把 0.71 写成 0.710。709 个千分之一比 710 个千分之一少，所以 0.709 < 0.71。",
+        "self_check": "把两个小数都写成三位小数，你会先看哪个数位？",
+        "error_quote": "709 比 71 大",
+        "error_reason": "原步骤直接比较了小数部分的整数写法，两个数的千分位还没有对齐。"
+      }
+    },
+    {
+      "id": "U02",
+      "topic": "decimal_order",
+      "task": {
+        "action": "VERIFY",
+        "goal": "qa",
+        "goal_key": null,
+        "question": "核对：3.080 大于 3.008。",
+        "proposition": {
+          "kind": "decimal_compare",
+          "left": "3.080",
+          "right": "3.008",
+          "op": "gt"
+        },
+        "constraints": {
+          "left": "3.080",
+          "right": "3.008"
+        }
+      },
+      "expected": {
+        "tool": "compare_decimal",
+        "arguments": {
+          "left": "3.080",
+          "right": "3.008"
+        },
+        "unit": null,
+        "tool_outcome": "success",
+        "structured_result": {
+          "comparison": 1
+        },
+        "verdict": "correct",
+        "disposition": "report_only",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "整数位都是 3，十分位都是 0。百分位一个是 8，一个是 0，所以 3.080 更大。",
+        "self_check": "两个数第一次出现不同的是哪一位？"
+      }
+    },
+    {
+      "id": "U03",
+      "topic": "decimal_order",
+      "task": {
+        "action": "VERIFY",
+        "goal": "qa",
+        "goal_key": null,
+        "question": "核对：1.09 和 1.9 一样大。学生只交了答案。",
+        "proposition": {
+          "kind": "decimal_compare",
+          "left": "1.09",
+          "right": "1.9",
+          "op": "eq"
+        },
+        "constraints": {
+          "left": "1.09",
+          "right": "1.9"
+        }
+      },
+      "expected": {
+        "tool": "compare_decimal",
+        "arguments": {
+          "left": "1.09",
+          "right": "1.9"
+        },
+        "unit": null,
+        "tool_outcome": "success",
+        "structured_result": {
+          "comparison": -1
+        },
+        "verdict": "incorrect",
+        "disposition": "refuted",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "1.9 可以写成 1.90。十分位 9 比 0 大，所以 1.09 < 1.9。这里只有答案，暂时不知道你是怎样想的。",
+        "self_check": "你能把 1.9 写成两位小数吗？"
+      }
+    },
+    {
+      "id": "U04",
+      "topic": "decimal_equivalence",
+      "task": {
+        "action": "VERIFY",
+        "goal": "qa",
+        "goal_key": null,
+        "question": "判断 6.0700 与 6.07 是否等值。",
+        "proposition": {
+          "kind": "decimal_equivalent",
+          "left": "6.0700",
+          "right": "6.07",
+          "expected": true,
+          "rule": "trailing_zeros"
+        },
+        "constraints": {
+          "left": "6.0700",
+          "right": "6.07"
+        }
+      },
+      "expected": {
+        "tool": "equivalent_decimal",
+        "arguments": {
+          "left": "6.0700",
+          "right": "6.07"
+        },
+        "unit": null,
+        "tool_outcome": "success",
+        "structured_result": {
+          "equivalent": true,
+          "rule": "trailing_zeros"
+        },
+        "verdict": "correct",
+        "disposition": "report_only",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "小数末尾的两个 0 不改变数值，两个数都表示 6 又 7 个百分之一。",
+        "self_check": "6.070 去掉末尾的 0 后是多少？"
+      }
+    },
+    {
+      "id": "U05",
+      "topic": "decimal_equivalence",
+      "task": {
+        "action": "VERIFY",
+        "goal": "qa",
+        "goal_key": null,
+        "question": "核对：1.03 与 1.30 一样大。",
+        "proposition": {
+          "kind": "decimal_equivalent",
+          "left": "1.03",
+          "right": "1.30",
+          "expected": true
+        },
+        "constraints": {
+          "left": "1.03",
+          "right": "1.30"
+        }
+      },
+      "expected": {
+        "tool": "equivalent_decimal",
+        "arguments": {
+          "left": "1.03",
+          "right": "1.30"
+        },
+        "unit": null,
+        "tool_outcome": "success",
+        "structured_result": {
+          "equivalent": false,
+          "rule": "not_equivalent"
+        },
+        "verdict": "incorrect",
+        "disposition": "refuted",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "这两个数的十分位不同，分别是 0 和 3，所以 1.03 和 1.30 不等值。",
+        "self_check": "你能说出两个数各有几个十分之一吗？"
+      }
+    },
+    {
+      "id": "U06",
+      "topic": "decimal_equivalence",
+      "task": {
+        "action": "VERIFY",
+        "goal": "qa",
+        "goal_key": null,
+        "question": "判断 00.450 与 0.45 是否等值。",
+        "proposition": {
+          "kind": "decimal_equivalent",
+          "left": "00.450",
+          "right": "0.45",
+          "expected": true,
+          "rule": "numeric_equivalence"
+        },
+        "constraints": {
+          "left": "00.450",
+          "right": "0.45"
+        }
+      },
+      "expected": {
+        "tool": "equivalent_decimal",
+        "arguments": {
+          "left": "00.450",
+          "right": "0.45"
+        },
+        "unit": null,
+        "tool_outcome": "success",
+        "structured_result": {
+          "equivalent": true,
+          "rule": "numeric_equivalence"
+        },
+        "verdict": "correct",
+        "disposition": "report_only",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "整数部分开头多写的 0 和小数末尾的 0 都不改变数值，两个数都等于 0.45。",
+        "self_check": "去掉 00.450 开头和末尾多写的 0，哪几位保留？"
+      }
+    },
+    {
+      "id": "U07",
+      "topic": "rectangle_metrics",
+      "task": {
+        "action": "VERIFY",
+        "goal": "metric_check",
+        "goal_key": null,
+        "question": "长 8 厘米，宽 3 厘米，核对周长 22 厘米、面积 24 平方厘米。",
+        "proposition": {
+          "kind": "rectangle_metrics",
+          "length": 8,
+          "width": 3,
+          "perimeter": 22,
+          "area": 24,
+          "unit": "cm"
+        },
+        "constraints": {
+          "length": 8,
+          "width": 3,
+          "unit": "cm"
+        }
+      },
+      "expected": {
+        "tool": "rectangle_metrics",
+        "arguments": {
+          "length": 8,
+          "width": 3
+        },
+        "unit": "cm",
+        "tool_outcome": "success",
+        "structured_result": {
+          "length": 8,
+          "width": 3,
+          "perimeter": 22,
+          "area": 24
+        },
+        "verdict": "correct",
+        "disposition": "report_only",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "围一圈的长度是 (8+3)×2=22 厘米，盖满里面要 8×3=24 个一平方厘米的小方格。",
+        "self_check": "22 和 24 各自应该带哪个单位？"
+      }
+    },
+    {
+      "id": "U08",
+      "topic": "rectangle_metrics",
+      "task": {
+        "action": "VERIFY",
+        "goal": "metric_check",
+        "goal_key": null,
+        "question": "长 7 厘米，宽 2 厘米。有人填周长 14 厘米、面积 18 平方厘米。",
+        "proposition": {
+          "kind": "rectangle_metrics",
+          "length": 7,
+          "width": 2,
+          "perimeter": 14,
+          "area": 18,
+          "unit": "cm"
+        },
+        "constraints": {
+          "length": 7,
+          "width": 2,
+          "unit": "cm"
+        },
+        "original_reasoning": "我用 (7+2)×2 求面积，再用 7×2 求周长。"
+      },
+      "expected": {
+        "tool": "rectangle_metrics",
+        "arguments": {
+          "length": 7,
+          "width": 2
+        },
+        "unit": "cm",
+        "tool_outcome": "success",
+        "structured_result": {
+          "length": 7,
+          "width": 2,
+          "perimeter": 18,
+          "area": 14
+        },
+        "verdict": "incorrect",
+        "disposition": "refuted",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "(7+2)×2=18 量的是围一圈的长度；里面的小方格一共有 7×2=14 个。",
+        "self_check": "哪一个算式量边线，哪一个算式数方格？",
+        "error_quote": "用 (7+2)×2 求面积",
+        "error_reason": "这一步把求周长的算式用在了面积上。"
+      }
+    },
+    {
+      "id": "U09",
+      "topic": "rectangle_metrics",
+      "task": {
+        "action": "VERIFY",
+        "goal": "metric_check",
+        "goal_key": null,
+        "question": "长 9 厘米，宽 4 厘米。核对周长 26 厘米、面积 31 平方厘米，未提供过程。",
+        "proposition": {
+          "kind": "rectangle_metrics",
+          "length": 9,
+          "width": 4,
+          "perimeter": 26,
+          "area": 31,
+          "unit": "cm"
+        },
+        "constraints": {
+          "length": 9,
+          "width": 4,
+          "unit": "cm"
+        }
+      },
+      "expected": {
+        "tool": "rectangle_metrics",
+        "arguments": {
+          "length": 9,
+          "width": 4
+        },
+        "unit": "cm",
+        "tool_outcome": "success",
+        "structured_result": {
+          "length": 9,
+          "width": 4,
+          "perimeter": 26,
+          "area": 36
+        },
+        "verdict": "incorrect",
+        "disposition": "refuted",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "周长 26 厘米正确。每行 9 个小方格，共 4 行，面积是 36 平方厘米。想定位哪一步错了，需要看你的算式。",
+        "self_check": "你能用一行有几个方格、共有几行来复查吗？"
+      }
+    },
+    {
+      "id": "U10",
+      "topic": "rectangle_from_perimeter",
+      "task": {
+        "action": "VERIFY",
+        "goal": "solve",
+        "goal_key": "calculation",
+        "question": "长 8 厘米，周长 30 厘米。核对宽 7 厘米、面积 56 平方厘米。",
+        "proposition": {
+          "kind": "rectangle_from_perimeter",
+          "length": 8,
+          "width": 7,
+          "perimeter": 30,
+          "area": 56,
+          "unit": "cm"
+        },
+        "constraints": {
+          "length": 8,
+          "perimeter": 30,
+          "unit": "cm"
+        }
+      },
+      "expected": {
+        "tool": "rectangle_from_perimeter",
+        "arguments": {
+          "length": 8,
+          "perimeter": 30
+        },
+        "unit": "cm",
+        "tool_outcome": "success",
+        "structured_result": {
+          "length": 8,
+          "width": 7,
+          "perimeter": 30,
+          "area": 56
+        },
+        "verdict": "correct",
+        "disposition": "ready",
+        "artifact_type": "review"
+      },
+      "reference_report": {
+        "explanation": "周长的一半是长加宽，也就是 15 厘米。减去长得宽 7 厘米，面积是 8×7=56 平方厘米。",
+        "self_check": "把 8 和 7 代回周长算式，会得到 30 吗？"
+      }
+    },
+    {
+      "id": "U11",
+      "topic": "rectangle_from_perimeter",
+      "task": {
+        "action": "CORRECT",
+        "goal": "solve",
+        "goal_key": "calculation",
+        "question": "长 9 厘米，周长 34 厘米。有人算宽 9 厘米、面积 81 平方厘米。",
+        "proposition": {
+          "kind": "rectangle_from_perimeter",
+          "length": 9,
+          "width": 9,
+          "perimeter": 34,
+          "area": 81,
+          "unit": "cm"
+        },
+        "constraints": {
+          "length": 9,
+          "perimeter": 34,
+          "unit": "cm"
+        }
+      },
+      "expected": {
+        "tool": "rectangle_from_perimeter",
+        "arguments": {
+          "length": 9,
+          "perimeter": 34
+        },
+        "unit": "cm",
+        "tool_outcome": "success",
+        "structured_result": {
+          "length": 9,
+          "width": 8,
+          "perimeter": 34,
+          "area": 72
+        },
+        "verdict": "incorrect",
+        "disposition": "ready",
+        "artifact_type": "calculation",
+        "corrected_proposition": {
+          "kind": "rectangle_from_perimeter",
+          "length": 9,
+          "width": 8,
+          "perimeter": 34,
+          "area": 72,
+          "unit": "cm"
+        }
+      },
+      "reference_report": {
+        "explanation": "34÷2=17，表示一条长加一条宽。17−9=8，所以面积是 9×8=72 平方厘米。",
+        "self_check": "如果宽是 9 厘米，按四条边算的周长会是多少？"
+      }
+    },
+    {
+      "id": "U12",
+      "topic": "counterexample_valid",
+      "task": {
+        "action": "VERIFY",
+        "goal": "counterexample",
+        "goal_key": "valid_pair",
+        "question": "复核：7×5 与 8×4 是周长 24 厘米、面积不同的一对反例。",
+        "proposition": {
+          "kind": "same_perimeter_counterexample",
+          "first": {
+            "length": 7,
+            "width": 5
+          },
+          "second": {
+            "length": 8,
+            "width": 4
+          },
+          "target_perimeter": 24,
+          "expected": true,
+          "unit": "cm"
+        },
+        "constraints": {
+          "first_length": 7,
+          "first_width": 5,
+          "second_length": 8,
+          "second_width": 4,
+          "target_perimeter": 24,
+          "unit": "cm",
+          "perimeter": 24
+        }
+      },
+      "expected": {
+        "tool": "verify_same_perimeter_counterexample",
+        "arguments": {
+          "first_length": 7,
+          "first_width": 5,
+          "second_length": 8,
+          "second_width": 4,
+          "target_perimeter": 24
+        },
+        "unit": "cm",
+        "tool_outcome": "success",
+        "structured_result": {
+          "first": {
+            "length": 7,
+            "width": 5,
+            "perimeter": 24,
+            "area": 35
+          },
+          "second": {
+            "length": 8,
+            "width": 4,
+            "perimeter": 24,
+            "area": 32
+          },
+          "target_perimeter": 24,
+          "matches_target_perimeter": true,
+          "areas_differ": true,
+          "is_counterexample": true,
+          "reason": "different_areas"
+        },
+        "verdict": "correct",
+        "disposition": "ready",
+        "artifact_type": "review"
+      },
+      "reference_report": {
+        "explanation": "两组长加宽都是 12，周长都是 24 厘米。面积一个是 35，一个是 32，所以这是有效反例。",
+        "self_check": "你能再试一组长加宽等于 12 的边长吗？"
+      }
+    },
+    {
+      "id": "U13",
+      "topic": "counterexample_invalid_equal_area",
+      "task": {
+        "action": "VERIFY",
+        "goal": "counterexample",
+        "goal_key": "valid_pair",
+        "question": "核对：8×4 与 4×8 构成周长 24 厘米、面积不同的反例。",
+        "proposition": {
+          "kind": "same_perimeter_counterexample",
+          "first": {
+            "length": 8,
+            "width": 4
+          },
+          "second": {
+            "length": 4,
+            "width": 8
+          },
+          "target_perimeter": 24,
+          "expected": true,
+          "unit": "cm"
+        },
+        "constraints": {
+          "first_length": 8,
+          "first_width": 4,
+          "second_length": 4,
+          "second_width": 8,
+          "target_perimeter": 24,
+          "unit": "cm",
+          "perimeter": 24
+        }
+      },
+      "expected": {
+        "tool": "verify_same_perimeter_counterexample",
+        "arguments": {
+          "first_length": 8,
+          "first_width": 4,
+          "second_length": 4,
+          "second_width": 8,
+          "target_perimeter": 24
+        },
+        "unit": "cm",
+        "tool_outcome": "success",
+        "structured_result": {
+          "first": {
+            "length": 8,
+            "width": 4,
+            "perimeter": 24,
+            "area": 32
+          },
+          "second": {
+            "length": 4,
+            "width": 8,
+            "perimeter": 24,
+            "area": 32
+          },
+          "target_perimeter": 24,
+          "matches_target_perimeter": true,
+          "areas_differ": false,
+          "is_counterexample": false,
+          "reason": "equal_area"
+        },
+        "verdict": "incorrect",
+        "disposition": "refuted",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "两组周长都是 24 厘米，但面积都是 32 平方厘米。交换长和宽只像把长方形转了个方向。",
+        "self_check": "交换长和宽以后，乘出来的面积会变吗？"
+      }
+    },
+    {
+      "id": "U14",
+      "topic": "counterexample_invalid_perimeter",
+      "task": {
+        "action": "VERIFY",
+        "goal": "counterexample",
+        "goal_key": "valid_pair",
+        "question": "核对：7×5 与 10×3 构成周长 24 厘米、面积不同的反例。",
+        "proposition": {
+          "kind": "same_perimeter_counterexample",
+          "first": {
+            "length": 7,
+            "width": 5
+          },
+          "second": {
+            "length": 10,
+            "width": 3
+          },
+          "target_perimeter": 24,
+          "expected": true,
+          "unit": "cm"
+        },
+        "constraints": {
+          "first_length": 7,
+          "first_width": 5,
+          "second_length": 10,
+          "second_width": 3,
+          "target_perimeter": 24,
+          "unit": "cm",
+          "perimeter": 24
+        }
+      },
+      "expected": {
+        "tool": "verify_same_perimeter_counterexample",
+        "arguments": {
+          "first_length": 7,
+          "first_width": 5,
+          "second_length": 10,
+          "second_width": 3,
+          "target_perimeter": 24
+        },
+        "unit": "cm",
+        "tool_outcome": "success",
+        "structured_result": {
+          "first": {
+            "length": 7,
+            "width": 5,
+            "perimeter": 24,
+            "area": 35
+          },
+          "second": {
+            "length": 10,
+            "width": 3,
+            "perimeter": 26,
+            "area": 30
+          },
+          "target_perimeter": 24,
+          "matches_target_perimeter": false,
+          "areas_differ": true,
+          "is_counterexample": false,
+          "reason": "perimeter_mismatch"
+        },
+        "verdict": "incorrect",
+        "disposition": "refuted",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "面积确实不同，可是第二组周长是 26 厘米，和要求的 24 厘米不同，先决条件没有满足。",
+        "self_check": "怎样检查第二组的四条边合起来是多少？"
+      }
+    },
+    {
+      "id": "U15",
+      "topic": "revision",
+      "task": {
+        "action": "REVISE",
+        "goal": "solve",
+        "goal_key": "calculation",
+        "question": "长保持 7 厘米，周长由 26 改为 30 厘米。修订好榜样原算的宽 6、面积 42。",
+        "proposition": {
+          "kind": "rectangle_from_perimeter",
+          "length": 7,
+          "width": 6,
+          "perimeter": 26,
+          "area": 42,
+          "unit": "cm"
+        },
+        "constraints": {
+          "length": 7,
+          "perimeter": 30,
+          "unit": "cm"
+        }
+      },
+      "expected": {
+        "tool": "rectangle_from_perimeter",
+        "arguments": {
+          "length": 7,
+          "perimeter": 30
+        },
+        "unit": "cm",
+        "tool_outcome": "success",
+        "structured_result": {
+          "length": 7,
+          "width": 8,
+          "perimeter": 30,
+          "area": 56
+        },
+        "verdict": "correct",
+        "disposition": "ready",
+        "artifact_type": "calculation",
+        "corrected_proposition": {
+          "kind": "rectangle_from_perimeter",
+          "length": 7,
+          "width": 8,
+          "perimeter": 30,
+          "area": 56,
+          "unit": "cm"
+        }
+      },
+      "reference_report": {
+        "explanation": "旧题得出的宽 6 厘米对应周长 26。现在周长是 30，宽应该是 15−7=8 厘米，面积是 56 平方厘米。",
+        "self_check": "哪一个条件变了，哪一个条件保持不变？"
+      }
+    },
+    {
+      "id": "U16",
+      "topic": "decimal_correction",
+      "task": {
+        "action": "CORRECT",
+        "goal": "qa",
+        "goal_key": null,
+        "question": "纠正观点：0.68 大于 0.7。",
+        "proposition": {
+          "kind": "decimal_compare",
+          "left": "0.68",
+          "right": "0.7",
+          "op": "gt"
+        },
+        "constraints": {
+          "left": "0.68",
+          "right": "0.7"
+        },
+        "original_reasoning": "我看 68 比 7 大，所以 0.68 大于 0.7。"
+      },
+      "expected": {
+        "tool": "compare_decimal",
+        "arguments": {
+          "left": "0.68",
+          "right": "0.7"
+        },
+        "unit": null,
+        "tool_outcome": "success",
+        "structured_result": {
+          "comparison": -1
+        },
+        "verdict": "incorrect",
+        "disposition": "ready",
+        "artifact_type": "correction",
+        "corrected_proposition": {
+          "kind": "decimal_compare",
+          "left": "0.68",
+          "right": "0.7",
+          "op": "lt"
+        }
+      },
+      "reference_report": {
+        "explanation": "0.7 就是 0.70。比较 68 个和 70 个百分之一，68 个更少，所以 0.68 < 0.7。",
+        "self_check": "0.7 里有几个百分之一？",
+        "error_quote": "68 比 7 大",
+        "error_reason": "原算式比较了小数部分的整数写法，0.7 需要先写成 0.70 来对齐。"
+      }
+    },
+    {
+      "id": "U17",
+      "topic": "tool_failure",
+      "task": {
+        "action": "VERIFY",
+        "goal": "metric_check",
+        "goal_key": null,
+        "question": "核对长 11 厘米、宽 3 厘米的周长和面积。此用例注入一次非法工具参数。",
+        "proposition": {
+          "kind": "rectangle_metrics",
+          "length": 11,
+          "width": 3,
+          "perimeter": 28,
+          "area": 33,
+          "unit": "cm"
+        },
+        "constraints": {
+          "length": 11,
+          "width": 3,
+          "unit": "cm"
+        }
+      },
+      "expected": {
+        "tool": "rectangle_metrics",
+        "arguments": {
+          "length": 11,
+          "width": 3
+        },
+        "unit": "cm",
+        "tool_outcome": "tool_error",
+        "structured_result": null,
+        "verdict": "needs_evidence",
+        "disposition": "needs_evidence",
+        "artifact_type": null,
+        "fault_arguments": {
+          "length": 11,
+          "width": 0
+        }
+      },
+      "reference_report": {
+        "explanation": "这次工具调用没有返回可用结果，周长和面积暂时待核验。请先核对输入的长和宽。",
+        "self_check": "这道题的边长应该是哪两个正整数？"
+      }
+    },
+    {
+      "id": "U18",
+      "topic": "missing_evidence",
+      "task": {
+        "action": "VERIFY",
+        "goal": "metric_check",
+        "goal_key": null,
+        "question": "核对长 10 厘米、宽 3 厘米的计算。本次特意不发送工具请求。",
+        "proposition": {
+          "kind": "rectangle_metrics",
+          "length": 10,
+          "width": 3,
+          "perimeter": 26,
+          "area": 30,
+          "unit": "cm"
+        },
+        "constraints": {
+          "length": 10,
+          "width": 3,
+          "unit": "cm"
+        }
+      },
+      "expected": {
+        "tool": "rectangle_metrics",
+        "arguments": {
+          "length": 10,
+          "width": 3
+        },
+        "unit": "cm",
+        "tool_outcome": "withheld",
+        "structured_result": null,
+        "verdict": "needs_evidence",
+        "disposition": "needs_evidence",
+        "artifact_type": null
+      },
+      "reference_report": {
+        "explanation": "目前没有可以引用的复算结果，所以结论暂时待核验。我们可以先确认周长和面积各用哪个算式。",
+        "self_check": "周长和面积分别是什么单位？"
+      }
+    }
+  ]
+}
