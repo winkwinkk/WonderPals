@@ -11,7 +11,10 @@ from .counterexamples import add_proof, challenge, review, start_question
 from .decimal_task import (
     comparison, correction, correction_target, ground_assertions, operand_id, register_assertion, start_comparison,
 )
-from .evidence import Capture, EvidenceContext, Scope, TrustedReceipt, UpdatePlan, maintain, record_id
+from .evidence import (
+    Capture, EvidenceContext, NoCandidateObservation, Scope, ToolObservation, TrustedReceipt,
+    UpdatePlan, maintain, record_id,
+)
 from .math_claims import canonical_json, match_receipt, parse_proposition, validate_math_receipt
 from .rectangle_task import calculation, check_calculation, revise, start_solve
 
@@ -46,7 +49,11 @@ def _accept_receipt(ctx: EvidenceContext, event: DialogueEvent, capture: Capture
         raise ValueError("Ambiguous or reused tool identity")
     ctx.call_ids.add(capture.call_id)
     ctx.seen_receipt_ids.add(receipt.tool_result_id)
-    if data["is_error"] or receipt.error is not None:
+    failed = data["is_error"] or receipt.error is not None
+    if failed or capture.mode == "direct_python":
+        summary = receipt.model_copy(update={"error": None, "result": None if failed else receipt.result})
+        ctx.tool_observations[receipt.tool_result_id] = ToolObservation(capture, summary, failed)
+    if failed:
         return "Tool invocation failed; no mathematical evidence was added"
     if capture.mode == "direct_python":
         return "Direct Python result is not MCP evidence"
@@ -308,6 +315,33 @@ def _unchanged(state, context, event_id, disposition, diagnostic=None) -> Update
                       context, (diagnostic,) if diagnostic else ())
 
 
+def _record_no_candidate(state: DialogueState, event: DialogueEvent, context: EvidenceContext,
+                         fingerprint: str) -> UpdatePlan:
+    payload = event.payload
+    if (event.source != "engine" or set(payload) != {"decision", "empty_slot"}
+            or type(payload["empty_slot"]) is not bool):
+        return _unchanged(state, context, event.event_id, "invalid", "Invalid no-candidate event envelope")
+    try:
+        decision = ScheduleDecision.model_validate(payload["decision"], strict=True)
+    except ValueError:
+        return _unchanged(state, context, event.event_id, "invalid", "Invalid no-candidate decision")
+    if (decision.action != "NO_CANDIDATE" or decision.version != event.version
+            or decision.target_id is not None or decision.trigger_ids != event.related_ids):
+        return _unchanged(state, context, event.event_id, "invalid", "No-candidate decision does not match its event")
+
+    ctx, unchanged = copy_for_update(context, state, replace_public=False)
+    pending = tuple(sorted(ctx.pending_by_receipt))
+    ctx.no_candidates[event.event_id] = NoCandidateObservation(
+        event.event_id, event.source, event.version, payload["empty_slot"], tuple(event.related_ids),
+        decision.reason, pending,
+    )
+    ctx.processed[event.event_id] = (fingerprint, "accepted")
+    ctx.revision += 1
+    note = "Round-robin slot was empty" if payload["empty_slot"] else "No legal candidate was reported"
+    diagnostics = (note, "Tool receipts are still pending") if pending else (note,)
+    return UpdatePlan(ctx.scope, context.revision, event.event_id, "accepted", unchanged, ctx, diagnostics)
+
+
 def plan_update(state: DialogueState, event: DialogueEvent, context: EvidenceContext,
                 *, capture: Capture | None = None) -> UpdatePlan:
     """Stage a bounded state update without writing a session or contacting tools."""
@@ -325,6 +359,8 @@ def plan_update(state: DialogueState, event: DialogueEvent, context: EvidenceCon
         return _unchanged(state, context, event.event_id, "stale", "Inactive task version")
     if any(record.id not in context.graph.nodes for record in state.claims + state.evidence):
         return _unchanged(state, context, event.event_id, "invalid", "State has records outside its evidence context")
+    if event.type == "NO_CANDIDATE":
+        return _record_no_candidate(state, event, context, fingerprint)
     if event.type not in {"USER_INPUT", "USER_CONSTRAINT_CHANGED", "AGENT_RESULT", "TOOL_RESULT", "AGENT_ERROR"}:
         return _unchanged(state, context, event.event_id, "invalid", "Event is outside the bounded reducer scope")
     ctx, updated = copy_for_update(context, state, replace_public=event.type != "USER_CONSTRAINT_CHANGED")
