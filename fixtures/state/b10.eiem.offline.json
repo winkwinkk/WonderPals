@@ -1,0 +1,2391 @@
+{
+  "official_run": false,
+  "snapshots": {
+    "conflict": {
+      "capture": "mock_and_synthetic_rule",
+      "case": "T4",
+      "checkpoint": "synthetic-conflict",
+      "control": {
+        "evidence_ids": [
+          "artifact:2a2ab62d7d64fd562a443fdfdd4509b6e3fa664b8e2085fc175b8130d972bcae",
+          "decimal-operands:092a8d682190b6bc535811eaa575885e3205ba37f4b03477bfd14d4799b05a87",
+          "receipt:3635972b5c465a0b9860391f56b87cbfbb5efd21db94717428581703e6f93f3b"
+        ],
+        "pending_issue_ids": [
+          "issue:8391fe2570d5de8b371c999a28c9620b471b61737c821e6836a6da8052cd75a2"
+        ],
+        "reason": "尚有阻塞或缺项 ['delivered']",
+        "status": "CONTINUE",
+        "version": 1
+      },
+      "disposition": "accepted",
+      "refutations": [
+        {
+          "claim_id": "decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad",
+          "evidence_ids": [
+            "receipt:3635972b5c465a0b9860391f56b87cbfbb5efd21db94717428581703e6f93f3b"
+          ],
+          "refutation_ids": [
+            "proof:c85cbee047c70e7c65fb5bc4b182b48040b2a016876f67a74884ddff0bdcca38"
+          ]
+        }
+      ],
+      "schedule": {
+        "action": "VERIFY",
+        "agent_id": "role_model",
+        "reason": "decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad 待处理 ['CONFLICT']，dynamic 排序键 (True, 0, 2, 'decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad', 'role_model')",
+        "target_id": "decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad",
+        "trigger_ids": [
+          "assertion",
+          "issue:8391fe2570d5de8b371c999a28c9620b471b61737c821e6836a6da8052cd75a2"
+        ],
+        "version": 1
+      },
+      "state": {
+        "budget": {
+          "max_steps": 12
+        },
+        "claims": [
+          {
+            "content": {
+              "goal_key": "answer",
+              "kind": "decimal_compare",
+              "left": "0.35",
+              "op": "lt",
+              "right": "0.4"
+            },
+            "dependency_ids": [
+              "decimal-operands:092a8d682190b6bc535811eaa575885e3205ba37f4b03477bfd14d4799b05a87"
+            ],
+            "evidence_ids": [
+              "receipt:3635972b5c465a0b9860391f56b87cbfbb5efd21db94717428581703e6f93f3b"
+            ],
+            "id": "artifact:2a2ab62d7d64fd562a443fdfdd4509b6e3fa664b8e2085fc175b8130d972bcae",
+            "reason": "Supported by matching evidence",
+            "source_id": "answer",
+            "source_type": "clever",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "corrects": "decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad",
+              "explanation": "Compare 35 and 40 hundredths.",
+              "goal_key": "correction",
+              "kind": "decimal_compare",
+              "left": "0.35",
+              "op": "lt",
+              "right": "0.4"
+            },
+            "dependency_ids": [
+              "decimal-answer:fc8bdde834206ec838cb911cfac0f1af7b3d467a759e81c2e5d354726550b9f1"
+            ],
+            "evidence_ids": [
+              "receipt:031a9e84211d0429f0a277b053270740524072de3606cbe6c8dbe76bc72d39ed"
+            ],
+            "id": "artifact:43b5058346b8f5fe216816bdc26262ac3e6db62f061ae57188abfc0bba89650e",
+            "reason": "Supported by matching evidence",
+            "source_id": "corrected",
+            "source_type": "role_model",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "goal_key": "answer",
+              "kind": "decimal_compare",
+              "left": "0.35",
+              "op": "lt",
+              "right": "0.4"
+            },
+            "dependency_ids": [
+              "decimal-operands:092a8d682190b6bc535811eaa575885e3205ba37f4b03477bfd14d4799b05a87"
+            ],
+            "evidence_ids": [
+              "receipt:031a9e84211d0429f0a277b053270740524072de3606cbe6c8dbe76bc72d39ed"
+            ],
+            "id": "decimal-answer:fc8bdde834206ec838cb911cfac0f1af7b3d467a759e81c2e5d354726550b9f1",
+            "reason": "Supported by matching evidence",
+            "source_id": "decimal.compare@1",
+            "source_type": "rule",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "assertion": true,
+              "kind": "decimal_compare",
+              "left": "0.35",
+              "op": "gt",
+              "right": "0.4",
+              "text": "35>4，所以0.35>0.4。"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad",
+            "reason": "Applicable support and refutation",
+            "source_id": "assertion",
+            "source_type": "experiment",
+            "status": "CONFLICT",
+            "version": 1
+          }
+        ],
+        "completed_subgoals": [
+          "answer"
+        ],
+        "constraints": {
+          "left": "0.35",
+          "problem_text": "比较0.35和0.4的大小。",
+          "right": "0.4"
+        },
+        "evidence": [
+          {
+            "content": {
+              "kind": "decimal_operands",
+              "left": "0.35",
+              "right": "0.4"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "decimal-operands:092a8d682190b6bc535811eaa575885e3205ba37f4b03477bfd14d4799b05a87",
+            "reason": "Current decimal operands",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "fixture_only": true,
+              "goal_key": "delivered"
+            },
+            "dependency_ids": [
+              "artifact:43b5058346b8f5fe216816bdc26262ac3e6db62f061ae57188abfc0bba89650e"
+            ],
+            "evidence_ids": [],
+            "id": "delivery:3cd6d7a59b446fc36634ce28a77be3a08f31caa626d4f5707ef1b326f84c2d36",
+            "reason": "Supported by matching evidence",
+            "source_id": "fixture-delivery:delivery",
+            "source_type": "delivery",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {},
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "fixture-rule-supporting-wrong-assertion",
+            "reason": "Test-only assumption",
+            "source_id": "fixture-rule-supporting-wrong-assertion",
+            "source_type": "rule",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "left": "0.35",
+                "right": "0.4"
+              },
+              "call_id": "call-correction-tool",
+              "capture": "mock",
+              "request_id": "correction",
+              "result": {
+                "comparison": -1
+              },
+              "tool_name": "compare_decimal",
+              "tool_result_id": "correction-tool",
+              "unit": null
+            },
+            "dependency_ids": [
+              "decimal-operands:092a8d682190b6bc535811eaa575885e3205ba37f4b03477bfd14d4799b05a87"
+            ],
+            "evidence_ids": [],
+            "id": "receipt:031a9e84211d0429f0a277b053270740524072de3606cbe6c8dbe76bc72d39ed",
+            "reason": "Supported by matching evidence",
+            "source_id": "correction-tool",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "left": "0.35",
+                "right": "0.4"
+              },
+              "call_id": "call-initial-tool",
+              "capture": "mock",
+              "request_id": "initial",
+              "result": {
+                "comparison": -1
+              },
+              "tool_name": "compare_decimal",
+              "tool_result_id": "initial-tool",
+              "unit": null
+            },
+            "dependency_ids": [
+              "decimal-operands:092a8d682190b6bc535811eaa575885e3205ba37f4b03477bfd14d4799b05a87"
+            ],
+            "evidence_ids": [],
+            "id": "receipt:3635972b5c465a0b9860391f56b87cbfbb5efd21db94717428581703e6f93f3b",
+            "reason": "Supported by matching evidence",
+            "source_id": "initial-tool",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          }
+        ],
+        "goal": "qa",
+        "issues": [
+          {
+            "blocking": true,
+            "id": "issue:8391fe2570d5de8b371c999a28c9620b471b61737c821e6836a6da8052cd75a2",
+            "kind": "CONFLICT",
+            "target_id": "decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad",
+            "trigger_ids": [
+              "assertion"
+            ]
+          }
+        ],
+        "progress": {
+          "requested_agent": null,
+          "stagnant_steps": 0,
+          "steps": 0,
+          "stopped": false
+        },
+        "task_id": "T4",
+        "version": 1
+      }
+    },
+    "no_candidate": {
+      "capture": "mock",
+      "case": "T2",
+      "checkpoint": "no-candidate",
+      "control": {
+        "evidence_ids": [
+          "artifact:8b20bbc7bad08d9dec6c1e47fe5525c1f113a532890b6a93066e1a4333dd15a4",
+          "artifact:b45d79967764fdc5dfd8393d0e77950484bd00eb3bbb595944b9d94db33bf146",
+          "condition:98e1b01f07a8eb867db2b293319d831a076982be4df0c36cd0e7d9b245ae356a",
+          "receipt:5a390222484f08b8a06aada1a8e903d16e7ee344711e2343d925e9bf169c258f",
+          "receipt:8493c77da850d893bcf6de76ba846ee548bc2ac6196775b9a61f85f6ec23aef5",
+          "receipt:c3d54cf887f421407f8614a9ebbebb3e04541b4fcc9117202ee768c4b6eca6f7",
+          "receipt:f112b1612ee07b10637d8dae5ed6bcfde679611843bcb9df82a9dd54d5323a59"
+        ],
+        "pending_issue_ids": [],
+        "reason": "尚有阻塞或缺项 ['delivered']",
+        "status": "CONTINUE",
+        "version": 1
+      },
+      "diagnostics": [
+        "No legal candidate was reported"
+      ],
+      "disposition": "accepted",
+      "event": {
+        "event_id": "no-candidate",
+        "payload": {
+          "decision": {
+            "action": "NO_CANDIDATE",
+            "agent_id": null,
+            "reason": "全体无合法候选",
+            "target_id": null,
+            "trigger_ids": [],
+            "version": 1
+          },
+          "empty_slot": false
+        },
+        "related_ids": [],
+        "run_id": "benchmark",
+        "source": "engine",
+        "task_id": "T2",
+        "type": "NO_CANDIDATE",
+        "version": 1
+      },
+      "refutations": [
+        {
+          "claim_id": "claim:03b4e6d41ab7c116a3498b074a0432c2fe4e9269d523c44305e3c2dce4e7230b",
+          "evidence_ids": [],
+          "refutation_ids": [
+            "proof:09d61cd7ca4e4f8b19e62f4f27e1881c7290e8034bfd0829e7658d7fe0224009"
+          ]
+        }
+      ],
+      "schedule": {
+        "action": "NO_CANDIDATE",
+        "agent_id": null,
+        "reason": "全体无合法候选",
+        "target_id": null,
+        "trigger_ids": [],
+        "version": 1
+      },
+      "state": {
+        "budget": {
+          "max_steps": 12
+        },
+        "claims": [
+          {
+            "content": {
+              "expected": true,
+              "first": {
+                "length": 5,
+                "width": 3
+              },
+              "goal_key": "valid_pair",
+              "kind": "same_perimeter_counterexample",
+              "second": {
+                "length": 6,
+                "width": 2
+              },
+              "target_perimeter": 16,
+              "unit": null
+            },
+            "dependency_ids": [
+              "condition:98e1b01f07a8eb867db2b293319d831a076982be4df0c36cd0e7d9b245ae356a"
+            ],
+            "evidence_ids": [
+              "receipt:5a390222484f08b8a06aada1a8e903d16e7ee344711e2343d925e9bf169c258f",
+              "receipt:8493c77da850d893bcf6de76ba846ee548bc2ac6196775b9a61f85f6ec23aef5",
+              "receipt:f112b1612ee07b10637d8dae5ed6bcfde679611843bcb9df82a9dd54d5323a59"
+            ],
+            "id": "artifact:8b20bbc7bad08d9dec6c1e47fe5525c1f113a532890b6a93066e1a4333dd15a4",
+            "reason": "Supported by matching evidence",
+            "source_id": "k",
+            "source_type": "mischief",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "goal_key": "peer_review",
+              "target_id": "artifact:8b20bbc7bad08d9dec6c1e47fe5525c1f113a532890b6a93066e1a4333dd15a4"
+            },
+            "dependency_ids": [
+              "artifact:8b20bbc7bad08d9dec6c1e47fe5525c1f113a532890b6a93066e1a4333dd15a4"
+            ],
+            "evidence_ids": [
+              "receipt:c3d54cf887f421407f8614a9ebbebb3e04541b4fcc9117202ee768c4b6eca6f7"
+            ],
+            "id": "artifact:b45d79967764fdc5dfd8393d0e77950484bd00eb3bbb595944b9d94db33bf146",
+            "reason": "Supported by matching evidence",
+            "source_id": "review",
+            "source_type": "role_model",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "kind": "same_perimeter_implies_same_area",
+              "target_perimeter": 16
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "claim:03b4e6d41ab7c116a3498b074a0432c2fe4e9269d523c44305e3c2dce4e7230b",
+            "reason": "Refuted by matching evidence",
+            "source_id": "u2",
+            "source_type": "student",
+            "status": "REJECTED",
+            "version": 1
+          }
+        ],
+        "completed_subgoals": [
+          "valid_pair",
+          "peer_review"
+        ],
+        "constraints": {
+          "perimeter": 16,
+          "problem_text": "周长为16的长方形面积一定相同吗？请举例并复核。",
+          "require_review": true
+        },
+        "evidence": [
+          {
+            "content": {
+              "key": "perimeter",
+              "kind": "condition",
+              "value": 16
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:98e1b01f07a8eb867db2b293319d831a076982be4df0c36cd0e7d9b245ae356a",
+            "reason": "Current task premise",
+            "source_id": "u2",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "width": 2
+              },
+              "call_id": "call-tm2",
+              "capture": "mock",
+              "request_id": "r2-ch",
+              "result": {
+                "area": 12,
+                "length": 6,
+                "perimeter": 16,
+                "width": 2
+              },
+              "tool_name": "rectangle_metrics",
+              "tool_result_id": "m2",
+              "unit": null
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "receipt:5a390222484f08b8a06aada1a8e903d16e7ee344711e2343d925e9bf169c258f",
+            "reason": "Validated tool receipt",
+            "source_id": "tm2",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 5,
+                "width": 3
+              },
+              "call_id": "call-tm1",
+              "capture": "mock",
+              "request_id": "r2-ch",
+              "result": {
+                "area": 15,
+                "length": 5,
+                "perimeter": 16,
+                "width": 3
+              },
+              "tool_name": "rectangle_metrics",
+              "tool_result_id": "m1",
+              "unit": null
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "receipt:8493c77da850d893bcf6de76ba846ee548bc2ac6196775b9a61f85f6ec23aef5",
+            "reason": "Validated tool receipt",
+            "source_id": "tm1",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "first_length": 5,
+                "first_width": 3,
+                "second_length": 6,
+                "second_width": 2,
+                "target_perimeter": 16
+              },
+              "call_id": "call-trv",
+              "capture": "mock",
+              "request_id": "r2-rv",
+              "result": {
+                "areas_differ": true,
+                "first": {
+                  "area": 15,
+                  "length": 5,
+                  "perimeter": 16,
+                  "width": 3
+                },
+                "is_counterexample": true,
+                "matches_target_perimeter": true,
+                "reason": "different_areas",
+                "second": {
+                  "area": 12,
+                  "length": 6,
+                  "perimeter": 16,
+                  "width": 2
+                },
+                "target_perimeter": 16
+              },
+              "tool_name": "verify_same_perimeter_counterexample",
+              "tool_result_id": "rv",
+              "unit": null
+            },
+            "dependency_ids": [
+              "condition:98e1b01f07a8eb867db2b293319d831a076982be4df0c36cd0e7d9b245ae356a"
+            ],
+            "evidence_ids": [],
+            "id": "receipt:c3d54cf887f421407f8614a9ebbebb3e04541b4fcc9117202ee768c4b6eca6f7",
+            "reason": "Supported by matching evidence",
+            "source_id": "trv",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "first_length": 5,
+                "first_width": 3,
+                "second_length": 6,
+                "second_width": 2,
+                "target_perimeter": 16
+              },
+              "call_id": "call-tct",
+              "capture": "mock",
+              "request_id": "r2-ch",
+              "result": {
+                "areas_differ": true,
+                "first": {
+                  "area": 15,
+                  "length": 5,
+                  "perimeter": 16,
+                  "width": 3
+                },
+                "is_counterexample": true,
+                "matches_target_perimeter": true,
+                "reason": "different_areas",
+                "second": {
+                  "area": 12,
+                  "length": 6,
+                  "perimeter": 16,
+                  "width": 2
+                },
+                "target_perimeter": 16
+              },
+              "tool_name": "verify_same_perimeter_counterexample",
+              "tool_result_id": "ct",
+              "unit": null
+            },
+            "dependency_ids": [
+              "condition:98e1b01f07a8eb867db2b293319d831a076982be4df0c36cd0e7d9b245ae356a"
+            ],
+            "evidence_ids": [],
+            "id": "receipt:f112b1612ee07b10637d8dae5ed6bcfde679611843bcb9df82a9dd54d5323a59",
+            "reason": "Supported by matching evidence",
+            "source_id": "tct",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          }
+        ],
+        "goal": "counterexample",
+        "issues": [],
+        "progress": {
+          "requested_agent": null,
+          "stagnant_steps": 0,
+          "steps": 0,
+          "stopped": false
+        },
+        "task_id": "T2",
+        "version": 1
+      }
+    },
+    "t3_after_revision": {
+      "capture": "mock",
+      "case": "T3",
+      "checkpoint": "revision",
+      "control": {
+        "evidence_ids": [],
+        "pending_issue_ids": [
+          "issue:04fb84ef439adf0301a1ac043251844aac3690f996e3171571d6f4fe81a9cc28"
+        ],
+        "reason": "尚有阻塞或缺项 ['calculation', 'checked', 'delivered']",
+        "status": "CONTINUE",
+        "version": 2
+      },
+      "disposition": "accepted",
+      "refutations": [],
+      "schedule": {
+        "action": "REVISE",
+        "agent_id": "clever",
+        "reason": "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc 待处理 ['STALE']，dynamic 排序键 (True, 0, 1, 'artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc', 'clever')",
+        "target_id": "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc",
+        "trigger_ids": [
+          "issue:04fb84ef439adf0301a1ac043251844aac3690f996e3171571d6f4fe81a9cc28",
+          "revision"
+        ],
+        "version": 2
+      },
+      "state": {
+        "budget": {
+          "max_steps": 12
+        },
+        "claims": [
+          {
+            "content": {
+              "kind": "area",
+              "value": 24
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "area:c50d16f3492a5dce74b2c91b78e7b566f3be8d29b9bd88935e2aa5adda4089ac",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "goal_key": "checked",
+              "target_id": "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "artifact:68a74aa78c6cb62660b49dc2cc5c3e024bf9278708eb6177ae96d471fd297464",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-check",
+            "source_type": "role_model",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "area": 24,
+              "goal_key": "calculation",
+              "kind": "rectangle_from_perimeter",
+              "length": 6,
+              "perimeter": 20,
+              "width": 4
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "kind": "width",
+              "value": 4
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "width:8999fb782ea9f0b32881cfa2a64ac633cf8ef1c55555285c3413b0faf2793c57",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "INVALIDATED",
+            "version": 1
+          }
+        ],
+        "completed_subgoals": [],
+        "constraints": {
+          "length": 6,
+          "perimeter": 24,
+          "problem_text": "长方形长6，周长20，求面积。"
+        },
+        "evidence": [
+          {
+            "content": {
+              "introduced_version": 1,
+              "key": "length",
+              "kind": "condition",
+              "revision_id": "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+              "value": 6
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition-view:bd04386b6969bbdc44bbe7fd6cb957d2a094bb04164ae9a3b3b649f9b7a0f16b",
+            "reason": "Applicable task premise",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "introduced_version": 2,
+              "key": "perimeter",
+              "kind": "condition",
+              "revision_id": "condition:01bb979edaaad759ab69d3777ada77053c44e0c34bbce5d8b8403c3cccba5a85",
+              "value": 24
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:01bb979edaaad759ab69d3777ada77053c44e0c34bbce5d8b8403c3cccba5a85",
+            "reason": "Applicable task premise",
+            "source_id": "revision",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "introduced_version": 1,
+              "key": "perimeter",
+              "kind": "condition",
+              "revision_id": "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+              "value": 20
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+            "reason": "Outside current proof scope",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "introduced_version": 1,
+              "key": "length",
+              "kind": "condition",
+              "revision_id": "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+              "value": 6
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+            "reason": "Outside current proof scope",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "perimeter": 20
+              },
+              "call_id": "call-initial-tool",
+              "capture": "mock",
+              "request_id": "initial",
+              "result": {
+                "area": 24,
+                "length": 6,
+                "perimeter": 20,
+                "width": 4
+              },
+              "tool_name": "rectangle_from_perimeter",
+              "tool_result_id": "initial-tool",
+              "unit": null
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "receipt:2d841aa9b5ef8f1d0d4ffdd0964cc3c86bd762785ccbf641a9fb4dfb45148b03",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-tool",
+            "source_type": "tool",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "perimeter": 20
+              },
+              "call_id": "call-initial-review-tool",
+              "capture": "mock",
+              "request_id": "initial-review",
+              "result": {
+                "area": 24,
+                "length": 6,
+                "perimeter": 20,
+                "width": 4
+              },
+              "tool_name": "rectangle_from_perimeter",
+              "tool_result_id": "initial-review-tool",
+              "unit": null
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "receipt:966c1335ea2d7f60d442ec37848effbd75bf4434923a00b5e4e93f2e5171120e",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-review-tool",
+            "source_type": "tool",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "formula": "area = length * width",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:284b386e07fe4cc5c7908907822fdb9407ebc70ba4408aaee5cb8cf5970adc5a",
+            "reason": "Outside current proof scope",
+            "source_id": "rect.area@1",
+            "source_type": "rule",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "formula": "width = perimeter // 2 - length",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:42d66f7652883d89f591a0352da6a379f0c6c80fb84a28ed19b7807985abaf70",
+            "reason": "Outside current proof scope",
+            "source_id": "rect.width_from_perimeter@1",
+            "source_type": "rule",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "formula": "area = length * width",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:74a1ef996568efda671194a2c342b7073d2272d79cdef7e94c7729b2b7765f9e",
+            "reason": "Applicable integer rectangle rule",
+            "source_id": "rect.area@1",
+            "source_type": "rule",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "formula": "width = perimeter // 2 - length",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:e2e08f754355cf9c86cd013c054e4ce724c89ed6bcc814c6c4955acef8235417",
+            "reason": "Applicable integer rectangle rule",
+            "source_id": "rect.width_from_perimeter@1",
+            "source_type": "rule",
+            "status": "VERIFIED",
+            "version": 2
+          }
+        ],
+        "goal": "solve",
+        "issues": [
+          {
+            "blocking": true,
+            "id": "issue:04fb84ef439adf0301a1ac043251844aac3690f996e3171571d6f4fe81a9cc28",
+            "kind": "STALE",
+            "target_id": "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc",
+            "trigger_ids": [
+              "revision"
+            ]
+          }
+        ],
+        "progress": {
+          "requested_agent": null,
+          "stagnant_steps": 0,
+          "steps": 0,
+          "stopped": false
+        },
+        "task_id": "T3",
+        "version": 2
+      }
+    },
+    "t3_before_revision": {
+      "capture": "mock",
+      "case": "T3",
+      "checkpoint": "initial-check",
+      "control": {
+        "evidence_ids": [
+          "area:c50d16f3492a5dce74b2c91b78e7b566f3be8d29b9bd88935e2aa5adda4089ac",
+          "artifact:68a74aa78c6cb62660b49dc2cc5c3e024bf9278708eb6177ae96d471fd297464",
+          "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc",
+          "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+          "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+          "receipt:2d841aa9b5ef8f1d0d4ffdd0964cc3c86bd762785ccbf641a9fb4dfb45148b03",
+          "receipt:966c1335ea2d7f60d442ec37848effbd75bf4434923a00b5e4e93f2e5171120e",
+          "rule-view:284b386e07fe4cc5c7908907822fdb9407ebc70ba4408aaee5cb8cf5970adc5a",
+          "rule-view:42d66f7652883d89f591a0352da6a379f0c6c80fb84a28ed19b7807985abaf70",
+          "width:8999fb782ea9f0b32881cfa2a64ac633cf8ef1c55555285c3413b0faf2793c57"
+        ],
+        "pending_issue_ids": [],
+        "reason": "尚有阻塞或缺项 ['delivered']",
+        "status": "CONTINUE",
+        "version": 1
+      },
+      "disposition": "accepted",
+      "refutations": [],
+      "schedule": {
+        "action": "NO_CANDIDATE",
+        "agent_id": null,
+        "reason": "全体无合法候选",
+        "target_id": null,
+        "trigger_ids": [],
+        "version": 1
+      },
+      "state": {
+        "budget": {
+          "max_steps": 12
+        },
+        "claims": [
+          {
+            "content": {
+              "kind": "area",
+              "value": 24
+            },
+            "dependency_ids": [
+              "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+              "rule-view:284b386e07fe4cc5c7908907822fdb9407ebc70ba4408aaee5cb8cf5970adc5a",
+              "width:8999fb782ea9f0b32881cfa2a64ac633cf8ef1c55555285c3413b0faf2793c57"
+            ],
+            "evidence_ids": [
+              "receipt:2d841aa9b5ef8f1d0d4ffdd0964cc3c86bd762785ccbf641a9fb4dfb45148b03"
+            ],
+            "id": "area:c50d16f3492a5dce74b2c91b78e7b566f3be8d29b9bd88935e2aa5adda4089ac",
+            "reason": "Supported by matching evidence",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "goal_key": "checked",
+              "target_id": "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc"
+            },
+            "dependency_ids": [
+              "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc"
+            ],
+            "evidence_ids": [
+              "receipt:966c1335ea2d7f60d442ec37848effbd75bf4434923a00b5e4e93f2e5171120e"
+            ],
+            "id": "artifact:68a74aa78c6cb62660b49dc2cc5c3e024bf9278708eb6177ae96d471fd297464",
+            "reason": "Supported by matching evidence",
+            "source_id": "initial-check",
+            "source_type": "role_model",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "area": 24,
+              "goal_key": "calculation",
+              "kind": "rectangle_from_perimeter",
+              "length": 6,
+              "perimeter": 20,
+              "width": 4
+            },
+            "dependency_ids": [
+              "area:c50d16f3492a5dce74b2c91b78e7b566f3be8d29b9bd88935e2aa5adda4089ac",
+              "width:8999fb782ea9f0b32881cfa2a64ac633cf8ef1c55555285c3413b0faf2793c57"
+            ],
+            "evidence_ids": [],
+            "id": "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc",
+            "reason": "Supported by matching evidence",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "kind": "width",
+              "value": 4
+            },
+            "dependency_ids": [
+              "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+              "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+              "rule-view:42d66f7652883d89f591a0352da6a379f0c6c80fb84a28ed19b7807985abaf70"
+            ],
+            "evidence_ids": [
+              "receipt:2d841aa9b5ef8f1d0d4ffdd0964cc3c86bd762785ccbf641a9fb4dfb45148b03"
+            ],
+            "id": "width:8999fb782ea9f0b32881cfa2a64ac633cf8ef1c55555285c3413b0faf2793c57",
+            "reason": "Supported by matching evidence",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "VERIFIED",
+            "version": 1
+          }
+        ],
+        "completed_subgoals": [
+          "calculation",
+          "checked"
+        ],
+        "constraints": {
+          "length": 6,
+          "perimeter": 20,
+          "problem_text": "长方形长6，周长20，求面积。"
+        },
+        "evidence": [
+          {
+            "content": {
+              "introduced_version": 1,
+              "key": "perimeter",
+              "kind": "condition",
+              "revision_id": "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+              "value": 20
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+            "reason": "Applicable task premise",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "introduced_version": 1,
+              "key": "length",
+              "kind": "condition",
+              "revision_id": "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+              "value": 6
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+            "reason": "Applicable task premise",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "perimeter": 20
+              },
+              "call_id": "call-initial-tool",
+              "capture": "mock",
+              "request_id": "initial",
+              "result": {
+                "area": 24,
+                "length": 6,
+                "perimeter": 20,
+                "width": 4
+              },
+              "tool_name": "rectangle_from_perimeter",
+              "tool_result_id": "initial-tool",
+              "unit": null
+            },
+            "dependency_ids": [
+              "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+              "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5"
+            ],
+            "evidence_ids": [],
+            "id": "receipt:2d841aa9b5ef8f1d0d4ffdd0964cc3c86bd762785ccbf641a9fb4dfb45148b03",
+            "reason": "Supported by matching evidence",
+            "source_id": "initial-tool",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "perimeter": 20
+              },
+              "call_id": "call-initial-review-tool",
+              "capture": "mock",
+              "request_id": "initial-review",
+              "result": {
+                "area": 24,
+                "length": 6,
+                "perimeter": 20,
+                "width": 4
+              },
+              "tool_name": "rectangle_from_perimeter",
+              "tool_result_id": "initial-review-tool",
+              "unit": null
+            },
+            "dependency_ids": [
+              "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+              "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5"
+            ],
+            "evidence_ids": [],
+            "id": "receipt:966c1335ea2d7f60d442ec37848effbd75bf4434923a00b5e4e93f2e5171120e",
+            "reason": "Supported by matching evidence",
+            "source_id": "initial-review-tool",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "formula": "area = length * width",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:284b386e07fe4cc5c7908907822fdb9407ebc70ba4408aaee5cb8cf5970adc5a",
+            "reason": "Applicable integer rectangle rule",
+            "source_id": "rect.area@1",
+            "source_type": "rule",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "formula": "width = perimeter // 2 - length",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:42d66f7652883d89f591a0352da6a379f0c6c80fb84a28ed19b7807985abaf70",
+            "reason": "Applicable integer rectangle rule",
+            "source_id": "rect.width_from_perimeter@1",
+            "source_type": "rule",
+            "status": "VERIFIED",
+            "version": 1
+          }
+        ],
+        "goal": "solve",
+        "issues": [],
+        "progress": {
+          "requested_agent": null,
+          "stagnant_steps": 0,
+          "steps": 0,
+          "stopped": false
+        },
+        "task_id": "T3",
+        "version": 1
+      }
+    },
+    "t3_pending_recalculation": {
+      "capture": "mock",
+      "case": "T3",
+      "checkpoint": "revised-artifact",
+      "control": {
+        "evidence_ids": [],
+        "pending_issue_ids": [],
+        "reason": "尚有阻塞或缺项 ['calculation', 'checked', 'delivered']",
+        "status": "CONTINUE",
+        "version": 2
+      },
+      "disposition": "buffered",
+      "refutations": [],
+      "schedule": {
+        "action": "NO_CANDIDATE",
+        "agent_id": null,
+        "reason": "全体无合法候选",
+        "target_id": null,
+        "trigger_ids": [],
+        "version": 2
+      },
+      "state": {
+        "budget": {
+          "max_steps": 12
+        },
+        "claims": [
+          {
+            "content": {
+              "kind": "area",
+              "value": 24
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "area:c50d16f3492a5dce74b2c91b78e7b566f3be8d29b9bd88935e2aa5adda4089ac",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "kind": "area",
+              "value": 36
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "area:f9fe2e43f0c9c04e5bae3d78fd6fcb810bfced7c6f47aa2f554ac94bfd50126e",
+            "reason": "Awaiting matching tool evidence",
+            "source_id": "revised-artifact",
+            "source_type": "clever",
+            "status": "PENDING",
+            "version": 2
+          },
+          {
+            "content": {
+              "goal_key": "checked",
+              "target_id": "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "artifact:68a74aa78c6cb62660b49dc2cc5c3e024bf9278708eb6177ae96d471fd297464",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-check",
+            "source_type": "role_model",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "area": 24,
+              "goal_key": "calculation",
+              "kind": "rectangle_from_perimeter",
+              "length": 6,
+              "perimeter": 20,
+              "width": 4
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "area": 36,
+              "goal_key": "calculation",
+              "kind": "rectangle_from_perimeter",
+              "length": 6,
+              "perimeter": 24,
+              "width": 6
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "artifact:ac928b9145fe35eec2abbebaac560e0bfbfb59c755447505e44185f53cdda79a",
+            "reason": "Awaiting matching tool evidence",
+            "source_id": "revised-artifact",
+            "source_type": "clever",
+            "status": "PENDING",
+            "version": 2
+          },
+          {
+            "content": {
+              "kind": "width",
+              "value": 4
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "width:8999fb782ea9f0b32881cfa2a64ac633cf8ef1c55555285c3413b0faf2793c57",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "kind": "width",
+              "value": 6
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "width:e048bebfbdda78e572193aeed6b9c1822d9b6e8b70a07258a238e022c495b93a",
+            "reason": "Awaiting matching tool evidence",
+            "source_id": "revised-artifact",
+            "source_type": "clever",
+            "status": "PENDING",
+            "version": 2
+          }
+        ],
+        "completed_subgoals": [],
+        "constraints": {
+          "length": 6,
+          "perimeter": 24,
+          "problem_text": "长方形长6，周长20，求面积。"
+        },
+        "evidence": [
+          {
+            "content": {
+              "introduced_version": 1,
+              "key": "length",
+              "kind": "condition",
+              "revision_id": "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+              "value": 6
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition-view:bd04386b6969bbdc44bbe7fd6cb957d2a094bb04164ae9a3b3b649f9b7a0f16b",
+            "reason": "Applicable task premise",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "introduced_version": 2,
+              "key": "perimeter",
+              "kind": "condition",
+              "revision_id": "condition:01bb979edaaad759ab69d3777ada77053c44e0c34bbce5d8b8403c3cccba5a85",
+              "value": 24
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:01bb979edaaad759ab69d3777ada77053c44e0c34bbce5d8b8403c3cccba5a85",
+            "reason": "Applicable task premise",
+            "source_id": "revision",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "introduced_version": 1,
+              "key": "perimeter",
+              "kind": "condition",
+              "revision_id": "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+              "value": 20
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+            "reason": "Outside current proof scope",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "introduced_version": 1,
+              "key": "length",
+              "kind": "condition",
+              "revision_id": "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+              "value": 6
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+            "reason": "Outside current proof scope",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "perimeter": 20
+              },
+              "call_id": "call-initial-tool",
+              "capture": "mock",
+              "request_id": "initial",
+              "result": {
+                "area": 24,
+                "length": 6,
+                "perimeter": 20,
+                "width": 4
+              },
+              "tool_name": "rectangle_from_perimeter",
+              "tool_result_id": "initial-tool",
+              "unit": null
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "receipt:2d841aa9b5ef8f1d0d4ffdd0964cc3c86bd762785ccbf641a9fb4dfb45148b03",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-tool",
+            "source_type": "tool",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "perimeter": 20
+              },
+              "call_id": "call-initial-review-tool",
+              "capture": "mock",
+              "request_id": "initial-review",
+              "result": {
+                "area": 24,
+                "length": 6,
+                "perimeter": 20,
+                "width": 4
+              },
+              "tool_name": "rectangle_from_perimeter",
+              "tool_result_id": "initial-review-tool",
+              "unit": null
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "receipt:966c1335ea2d7f60d442ec37848effbd75bf4434923a00b5e4e93f2e5171120e",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-review-tool",
+            "source_type": "tool",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "formula": "area = length * width",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:284b386e07fe4cc5c7908907822fdb9407ebc70ba4408aaee5cb8cf5970adc5a",
+            "reason": "Outside current proof scope",
+            "source_id": "rect.area@1",
+            "source_type": "rule",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "formula": "width = perimeter // 2 - length",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:42d66f7652883d89f591a0352da6a379f0c6c80fb84a28ed19b7807985abaf70",
+            "reason": "Outside current proof scope",
+            "source_id": "rect.width_from_perimeter@1",
+            "source_type": "rule",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "formula": "area = length * width",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:74a1ef996568efda671194a2c342b7073d2272d79cdef7e94c7729b2b7765f9e",
+            "reason": "Applicable integer rectangle rule",
+            "source_id": "rect.area@1",
+            "source_type": "rule",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "formula": "width = perimeter // 2 - length",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:e2e08f754355cf9c86cd013c054e4ce724c89ed6bcc814c6c4955acef8235417",
+            "reason": "Applicable integer rectangle rule",
+            "source_id": "rect.width_from_perimeter@1",
+            "source_type": "rule",
+            "status": "VERIFIED",
+            "version": 2
+          }
+        ],
+        "goal": "solve",
+        "issues": [],
+        "progress": {
+          "requested_agent": null,
+          "stagnant_steps": 0,
+          "steps": 0,
+          "stopped": false
+        },
+        "task_id": "T3",
+        "version": 2
+      }
+    },
+    "t3_reverified": {
+      "capture": "mock",
+      "case": "T3",
+      "checkpoint": "revised-check",
+      "control": {
+        "evidence_ids": [
+          "area:f9fe2e43f0c9c04e5bae3d78fd6fcb810bfced7c6f47aa2f554ac94bfd50126e",
+          "artifact:5e20d85efd836dc014353d7f436c8acf01137cf068a46a7153ef59fb79372f79",
+          "artifact:ac928b9145fe35eec2abbebaac560e0bfbfb59c755447505e44185f53cdda79a",
+          "condition-view:bd04386b6969bbdc44bbe7fd6cb957d2a094bb04164ae9a3b3b649f9b7a0f16b",
+          "condition:01bb979edaaad759ab69d3777ada77053c44e0c34bbce5d8b8403c3cccba5a85",
+          "receipt:1613fd2d9c046f42fc7560f64e9e617c4feea7b95299923989a2b7007a15f8d9",
+          "receipt:f9393a808ddc53870fd750ea1b45a932b1dda3ee9d6af2ed252d7cd745c07a0f",
+          "rule-view:74a1ef996568efda671194a2c342b7073d2272d79cdef7e94c7729b2b7765f9e",
+          "rule-view:e2e08f754355cf9c86cd013c054e4ce724c89ed6bcc814c6c4955acef8235417",
+          "width:e048bebfbdda78e572193aeed6b9c1822d9b6e8b70a07258a238e022c495b93a"
+        ],
+        "pending_issue_ids": [],
+        "reason": "尚有阻塞或缺项 ['delivered']",
+        "status": "CONTINUE",
+        "version": 2
+      },
+      "disposition": "accepted",
+      "refutations": [],
+      "schedule": {
+        "action": "NO_CANDIDATE",
+        "agent_id": null,
+        "reason": "全体无合法候选",
+        "target_id": null,
+        "trigger_ids": [],
+        "version": 2
+      },
+      "state": {
+        "budget": {
+          "max_steps": 12
+        },
+        "claims": [
+          {
+            "content": {
+              "kind": "area",
+              "value": 24
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "area:c50d16f3492a5dce74b2c91b78e7b566f3be8d29b9bd88935e2aa5adda4089ac",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "kind": "area",
+              "value": 36
+            },
+            "dependency_ids": [
+              "condition-view:bd04386b6969bbdc44bbe7fd6cb957d2a094bb04164ae9a3b3b649f9b7a0f16b",
+              "rule-view:74a1ef996568efda671194a2c342b7073d2272d79cdef7e94c7729b2b7765f9e",
+              "width:e048bebfbdda78e572193aeed6b9c1822d9b6e8b70a07258a238e022c495b93a"
+            ],
+            "evidence_ids": [
+              "receipt:1613fd2d9c046f42fc7560f64e9e617c4feea7b95299923989a2b7007a15f8d9"
+            ],
+            "id": "area:f9fe2e43f0c9c04e5bae3d78fd6fcb810bfced7c6f47aa2f554ac94bfd50126e",
+            "reason": "Supported by matching evidence",
+            "source_id": "revised-artifact",
+            "source_type": "clever",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "goal_key": "checked",
+              "target_id": "artifact:ac928b9145fe35eec2abbebaac560e0bfbfb59c755447505e44185f53cdda79a"
+            },
+            "dependency_ids": [
+              "artifact:ac928b9145fe35eec2abbebaac560e0bfbfb59c755447505e44185f53cdda79a"
+            ],
+            "evidence_ids": [
+              "receipt:f9393a808ddc53870fd750ea1b45a932b1dda3ee9d6af2ed252d7cd745c07a0f"
+            ],
+            "id": "artifact:5e20d85efd836dc014353d7f436c8acf01137cf068a46a7153ef59fb79372f79",
+            "reason": "Supported by matching evidence",
+            "source_id": "revised-check",
+            "source_type": "role_model",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "goal_key": "checked",
+              "target_id": "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "artifact:68a74aa78c6cb62660b49dc2cc5c3e024bf9278708eb6177ae96d471fd297464",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-check",
+            "source_type": "role_model",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "area": 24,
+              "goal_key": "calculation",
+              "kind": "rectangle_from_perimeter",
+              "length": 6,
+              "perimeter": 20,
+              "width": 4
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "artifact:7ad1a6f009c302b77d25ce49fb93e1b2b822d46c6a4606a13643b504621231cc",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "area": 36,
+              "goal_key": "calculation",
+              "kind": "rectangle_from_perimeter",
+              "length": 6,
+              "perimeter": 24,
+              "width": 6
+            },
+            "dependency_ids": [
+              "area:f9fe2e43f0c9c04e5bae3d78fd6fcb810bfced7c6f47aa2f554ac94bfd50126e",
+              "width:e048bebfbdda78e572193aeed6b9c1822d9b6e8b70a07258a238e022c495b93a"
+            ],
+            "evidence_ids": [],
+            "id": "artifact:ac928b9145fe35eec2abbebaac560e0bfbfb59c755447505e44185f53cdda79a",
+            "reason": "Supported by matching evidence",
+            "source_id": "revised-artifact",
+            "source_type": "clever",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "kind": "width",
+              "value": 4
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "width:8999fb782ea9f0b32881cfa2a64ac633cf8ef1c55555285c3413b0faf2793c57",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-artifact",
+            "source_type": "clever",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "kind": "width",
+              "value": 6
+            },
+            "dependency_ids": [
+              "condition-view:bd04386b6969bbdc44bbe7fd6cb957d2a094bb04164ae9a3b3b649f9b7a0f16b",
+              "condition:01bb979edaaad759ab69d3777ada77053c44e0c34bbce5d8b8403c3cccba5a85",
+              "rule-view:e2e08f754355cf9c86cd013c054e4ce724c89ed6bcc814c6c4955acef8235417"
+            ],
+            "evidence_ids": [
+              "receipt:1613fd2d9c046f42fc7560f64e9e617c4feea7b95299923989a2b7007a15f8d9"
+            ],
+            "id": "width:e048bebfbdda78e572193aeed6b9c1822d9b6e8b70a07258a238e022c495b93a",
+            "reason": "Supported by matching evidence",
+            "source_id": "revised-artifact",
+            "source_type": "clever",
+            "status": "VERIFIED",
+            "version": 2
+          }
+        ],
+        "completed_subgoals": [
+          "calculation",
+          "checked"
+        ],
+        "constraints": {
+          "length": 6,
+          "perimeter": 24,
+          "problem_text": "长方形长6，周长20，求面积。"
+        },
+        "evidence": [
+          {
+            "content": {
+              "introduced_version": 1,
+              "key": "length",
+              "kind": "condition",
+              "revision_id": "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+              "value": 6
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition-view:bd04386b6969bbdc44bbe7fd6cb957d2a094bb04164ae9a3b3b649f9b7a0f16b",
+            "reason": "Applicable task premise",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "introduced_version": 2,
+              "key": "perimeter",
+              "kind": "condition",
+              "revision_id": "condition:01bb979edaaad759ab69d3777ada77053c44e0c34bbce5d8b8403c3cccba5a85",
+              "value": 24
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:01bb979edaaad759ab69d3777ada77053c44e0c34bbce5d8b8403c3cccba5a85",
+            "reason": "Applicable task premise",
+            "source_id": "revision",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "introduced_version": 1,
+              "key": "perimeter",
+              "kind": "condition",
+              "revision_id": "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+              "value": 20
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:6449eee3955b40f3e5c5e129d08eeb7868dac39221e89d1808ada9b2a5da2451",
+            "reason": "Outside current proof scope",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "introduced_version": 1,
+              "key": "length",
+              "kind": "condition",
+              "revision_id": "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+              "value": 6
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:b10679fe92d1ead3c8df52270f572fc25d202ebc25d89b06e3df6c36515ed4b5",
+            "reason": "Outside current proof scope",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "perimeter": 24
+              },
+              "call_id": "call-revised-tool",
+              "capture": "mock",
+              "request_id": "revised",
+              "result": {
+                "area": 36,
+                "length": 6,
+                "perimeter": 24,
+                "width": 6
+              },
+              "tool_name": "rectangle_from_perimeter",
+              "tool_result_id": "revised-tool",
+              "unit": null
+            },
+            "dependency_ids": [
+              "condition-view:bd04386b6969bbdc44bbe7fd6cb957d2a094bb04164ae9a3b3b649f9b7a0f16b",
+              "condition:01bb979edaaad759ab69d3777ada77053c44e0c34bbce5d8b8403c3cccba5a85"
+            ],
+            "evidence_ids": [],
+            "id": "receipt:1613fd2d9c046f42fc7560f64e9e617c4feea7b95299923989a2b7007a15f8d9",
+            "reason": "Supported by matching evidence",
+            "source_id": "revised-tool",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "perimeter": 20
+              },
+              "call_id": "call-initial-tool",
+              "capture": "mock",
+              "request_id": "initial",
+              "result": {
+                "area": 24,
+                "length": 6,
+                "perimeter": 20,
+                "width": 4
+              },
+              "tool_name": "rectangle_from_perimeter",
+              "tool_result_id": "initial-tool",
+              "unit": null
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "receipt:2d841aa9b5ef8f1d0d4ffdd0964cc3c86bd762785ccbf641a9fb4dfb45148b03",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-tool",
+            "source_type": "tool",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "perimeter": 20
+              },
+              "call_id": "call-initial-review-tool",
+              "capture": "mock",
+              "request_id": "initial-review",
+              "result": {
+                "area": 24,
+                "length": 6,
+                "perimeter": 20,
+                "width": 4
+              },
+              "tool_name": "rectangle_from_perimeter",
+              "tool_result_id": "initial-review-tool",
+              "unit": null
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "receipt:966c1335ea2d7f60d442ec37848effbd75bf4434923a00b5e4e93f2e5171120e",
+            "reason": "Outside current proof scope",
+            "source_id": "initial-review-tool",
+            "source_type": "tool",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "perimeter": 24
+              },
+              "call_id": "call-revised-review-tool",
+              "capture": "mock",
+              "request_id": "revised-review",
+              "result": {
+                "area": 36,
+                "length": 6,
+                "perimeter": 24,
+                "width": 6
+              },
+              "tool_name": "rectangle_from_perimeter",
+              "tool_result_id": "revised-review-tool",
+              "unit": null
+            },
+            "dependency_ids": [
+              "condition-view:bd04386b6969bbdc44bbe7fd6cb957d2a094bb04164ae9a3b3b649f9b7a0f16b",
+              "condition:01bb979edaaad759ab69d3777ada77053c44e0c34bbce5d8b8403c3cccba5a85"
+            ],
+            "evidence_ids": [],
+            "id": "receipt:f9393a808ddc53870fd750ea1b45a932b1dda3ee9d6af2ed252d7cd745c07a0f",
+            "reason": "Supported by matching evidence",
+            "source_id": "revised-review-tool",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "formula": "area = length * width",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:284b386e07fe4cc5c7908907822fdb9407ebc70ba4408aaee5cb8cf5970adc5a",
+            "reason": "Outside current proof scope",
+            "source_id": "rect.area@1",
+            "source_type": "rule",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "formula": "width = perimeter // 2 - length",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:42d66f7652883d89f591a0352da6a379f0c6c80fb84a28ed19b7807985abaf70",
+            "reason": "Outside current proof scope",
+            "source_id": "rect.width_from_perimeter@1",
+            "source_type": "rule",
+            "status": "INVALIDATED",
+            "version": 1
+          },
+          {
+            "content": {
+              "formula": "area = length * width",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:74a1ef996568efda671194a2c342b7073d2272d79cdef7e94c7729b2b7765f9e",
+            "reason": "Applicable integer rectangle rule",
+            "source_id": "rect.area@1",
+            "source_type": "rule",
+            "status": "VERIFIED",
+            "version": 2
+          },
+          {
+            "content": {
+              "formula": "width = perimeter // 2 - length",
+              "kind": "rule"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "rule-view:e2e08f754355cf9c86cd013c054e4ce724c89ed6bcc814c6c4955acef8235417",
+            "reason": "Applicable integer rectangle rule",
+            "source_id": "rect.width_from_perimeter@1",
+            "source_type": "rule",
+            "status": "VERIFIED",
+            "version": 2
+          }
+        ],
+        "goal": "solve",
+        "issues": [],
+        "progress": {
+          "requested_agent": null,
+          "stagnant_steps": 0,
+          "steps": 0,
+          "stopped": false
+        },
+        "task_id": "T3",
+        "version": 2
+      }
+    },
+    "t4_refuted": {
+      "capture": "mock",
+      "case": "T4",
+      "checkpoint": "assertion",
+      "control": {
+        "evidence_ids": [
+          "artifact:2a2ab62d7d64fd562a443fdfdd4509b6e3fa664b8e2085fc175b8130d972bcae",
+          "decimal-operands:092a8d682190b6bc535811eaa575885e3205ba37f4b03477bfd14d4799b05a87",
+          "receipt:3635972b5c465a0b9860391f56b87cbfbb5efd21db94717428581703e6f93f3b"
+        ],
+        "pending_issue_ids": [
+          "issue:d7b1c35dc6a05f6a068099644c033e668f0662a47df5c0877dfc8885d9188f87"
+        ],
+        "reason": "尚有阻塞或缺项 ['delivered']",
+        "status": "CONTINUE",
+        "version": 1
+      },
+      "disposition": "accepted",
+      "refutations": [
+        {
+          "claim_id": "decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad",
+          "evidence_ids": [
+            "receipt:3635972b5c465a0b9860391f56b87cbfbb5efd21db94717428581703e6f93f3b"
+          ],
+          "refutation_ids": [
+            "proof:c85cbee047c70e7c65fb5bc4b182b48040b2a016876f67a74884ddff0bdcca38"
+          ]
+        }
+      ],
+      "schedule": {
+        "action": "CORRECT",
+        "agent_id": "role_model",
+        "reason": "decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad 待处理 ['ERROR']，dynamic 排序键 (True, 0, 0, 'decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad', 'role_model')",
+        "target_id": "decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad",
+        "trigger_ids": [
+          "assertion",
+          "issue:d7b1c35dc6a05f6a068099644c033e668f0662a47df5c0877dfc8885d9188f87"
+        ],
+        "version": 1
+      },
+      "state": {
+        "budget": {
+          "max_steps": 12
+        },
+        "claims": [
+          {
+            "content": {
+              "goal_key": "answer",
+              "kind": "decimal_compare",
+              "left": "0.35",
+              "op": "lt",
+              "right": "0.4"
+            },
+            "dependency_ids": [
+              "decimal-operands:092a8d682190b6bc535811eaa575885e3205ba37f4b03477bfd14d4799b05a87"
+            ],
+            "evidence_ids": [
+              "receipt:3635972b5c465a0b9860391f56b87cbfbb5efd21db94717428581703e6f93f3b"
+            ],
+            "id": "artifact:2a2ab62d7d64fd562a443fdfdd4509b6e3fa664b8e2085fc175b8130d972bcae",
+            "reason": "Supported by matching evidence",
+            "source_id": "answer",
+            "source_type": "clever",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "goal_key": "answer",
+              "kind": "decimal_compare",
+              "left": "0.35",
+              "op": "lt",
+              "right": "0.4"
+            },
+            "dependency_ids": [
+              "decimal-operands:092a8d682190b6bc535811eaa575885e3205ba37f4b03477bfd14d4799b05a87"
+            ],
+            "evidence_ids": [
+              "receipt:3635972b5c465a0b9860391f56b87cbfbb5efd21db94717428581703e6f93f3b"
+            ],
+            "id": "decimal-answer:fc8bdde834206ec838cb911cfac0f1af7b3d467a759e81c2e5d354726550b9f1",
+            "reason": "Supported by matching evidence",
+            "source_id": "decimal.compare@1",
+            "source_type": "rule",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "assertion": true,
+              "kind": "decimal_compare",
+              "left": "0.35",
+              "op": "gt",
+              "right": "0.4",
+              "text": "35>4，所以0.35>0.4。"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad",
+            "reason": "Refuted by matching evidence",
+            "source_id": "assertion",
+            "source_type": "experiment",
+            "status": "REJECTED",
+            "version": 1
+          }
+        ],
+        "completed_subgoals": [
+          "answer"
+        ],
+        "constraints": {
+          "left": "0.35",
+          "problem_text": "比较0.35和0.4的大小。",
+          "right": "0.4"
+        },
+        "evidence": [
+          {
+            "content": {
+              "kind": "decimal_operands",
+              "left": "0.35",
+              "right": "0.4"
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "decimal-operands:092a8d682190b6bc535811eaa575885e3205ba37f4b03477bfd14d4799b05a87",
+            "reason": "Current decimal operands",
+            "source_id": "question",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "left": "0.35",
+                "right": "0.4"
+              },
+              "call_id": "call-initial-tool",
+              "capture": "mock",
+              "request_id": "initial",
+              "result": {
+                "comparison": -1
+              },
+              "tool_name": "compare_decimal",
+              "tool_result_id": "initial-tool",
+              "unit": null
+            },
+            "dependency_ids": [
+              "decimal-operands:092a8d682190b6bc535811eaa575885e3205ba37f4b03477bfd14d4799b05a87"
+            ],
+            "evidence_ids": [],
+            "id": "receipt:3635972b5c465a0b9860391f56b87cbfbb5efd21db94717428581703e6f93f3b",
+            "reason": "Supported by matching evidence",
+            "source_id": "initial-tool",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          }
+        ],
+        "goal": "qa",
+        "issues": [
+          {
+            "blocking": true,
+            "id": "issue:d7b1c35dc6a05f6a068099644c033e668f0662a47df5c0877dfc8885d9188f87",
+            "kind": "ERROR",
+            "target_id": "decimal-assertion:31b1a7648032499033749ae69505cebf858e7ba7ad3f2dc791305b23f9ef63ad",
+            "trigger_ids": [
+              "assertion"
+            ]
+          }
+        ],
+        "progress": {
+          "requested_agent": null,
+          "stagnant_steps": 0,
+          "steps": 0,
+          "stopped": false
+        },
+        "task_id": "T4",
+        "version": 1
+      }
+    },
+    "verified": {
+      "capture": "mock",
+      "case": "T2",
+      "checkpoint": "a2r",
+      "control": {
+        "evidence_ids": [
+          "artifact:8b20bbc7bad08d9dec6c1e47fe5525c1f113a532890b6a93066e1a4333dd15a4",
+          "artifact:b45d79967764fdc5dfd8393d0e77950484bd00eb3bbb595944b9d94db33bf146",
+          "condition:98e1b01f07a8eb867db2b293319d831a076982be4df0c36cd0e7d9b245ae356a",
+          "receipt:5a390222484f08b8a06aada1a8e903d16e7ee344711e2343d925e9bf169c258f",
+          "receipt:8493c77da850d893bcf6de76ba846ee548bc2ac6196775b9a61f85f6ec23aef5",
+          "receipt:c3d54cf887f421407f8614a9ebbebb3e04541b4fcc9117202ee768c4b6eca6f7",
+          "receipt:f112b1612ee07b10637d8dae5ed6bcfde679611843bcb9df82a9dd54d5323a59"
+        ],
+        "pending_issue_ids": [],
+        "reason": "尚有阻塞或缺项 ['delivered']",
+        "status": "CONTINUE",
+        "version": 1
+      },
+      "disposition": "accepted",
+      "refutations": [
+        {
+          "claim_id": "claim:03b4e6d41ab7c116a3498b074a0432c2fe4e9269d523c44305e3c2dce4e7230b",
+          "evidence_ids": [],
+          "refutation_ids": [
+            "proof:09d61cd7ca4e4f8b19e62f4f27e1881c7290e8034bfd0829e7658d7fe0224009"
+          ]
+        }
+      ],
+      "schedule": {
+        "action": "NO_CANDIDATE",
+        "agent_id": null,
+        "reason": "全体无合法候选",
+        "target_id": null,
+        "trigger_ids": [],
+        "version": 1
+      },
+      "state": {
+        "budget": {
+          "max_steps": 12
+        },
+        "claims": [
+          {
+            "content": {
+              "expected": true,
+              "first": {
+                "length": 5,
+                "width": 3
+              },
+              "goal_key": "valid_pair",
+              "kind": "same_perimeter_counterexample",
+              "second": {
+                "length": 6,
+                "width": 2
+              },
+              "target_perimeter": 16,
+              "unit": null
+            },
+            "dependency_ids": [
+              "condition:98e1b01f07a8eb867db2b293319d831a076982be4df0c36cd0e7d9b245ae356a"
+            ],
+            "evidence_ids": [
+              "receipt:5a390222484f08b8a06aada1a8e903d16e7ee344711e2343d925e9bf169c258f",
+              "receipt:8493c77da850d893bcf6de76ba846ee548bc2ac6196775b9a61f85f6ec23aef5",
+              "receipt:f112b1612ee07b10637d8dae5ed6bcfde679611843bcb9df82a9dd54d5323a59"
+            ],
+            "id": "artifact:8b20bbc7bad08d9dec6c1e47fe5525c1f113a532890b6a93066e1a4333dd15a4",
+            "reason": "Supported by matching evidence",
+            "source_id": "k",
+            "source_type": "mischief",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "goal_key": "peer_review",
+              "target_id": "artifact:8b20bbc7bad08d9dec6c1e47fe5525c1f113a532890b6a93066e1a4333dd15a4"
+            },
+            "dependency_ids": [
+              "artifact:8b20bbc7bad08d9dec6c1e47fe5525c1f113a532890b6a93066e1a4333dd15a4"
+            ],
+            "evidence_ids": [
+              "receipt:c3d54cf887f421407f8614a9ebbebb3e04541b4fcc9117202ee768c4b6eca6f7"
+            ],
+            "id": "artifact:b45d79967764fdc5dfd8393d0e77950484bd00eb3bbb595944b9d94db33bf146",
+            "reason": "Supported by matching evidence",
+            "source_id": "review",
+            "source_type": "role_model",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "kind": "same_perimeter_implies_same_area",
+              "target_perimeter": 16
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "claim:03b4e6d41ab7c116a3498b074a0432c2fe4e9269d523c44305e3c2dce4e7230b",
+            "reason": "Refuted by matching evidence",
+            "source_id": "u2",
+            "source_type": "student",
+            "status": "REJECTED",
+            "version": 1
+          }
+        ],
+        "completed_subgoals": [
+          "valid_pair",
+          "peer_review"
+        ],
+        "constraints": {
+          "perimeter": 16,
+          "problem_text": "周长为16的长方形面积一定相同吗？请举例并复核。",
+          "require_review": true
+        },
+        "evidence": [
+          {
+            "content": {
+              "key": "perimeter",
+              "kind": "condition",
+              "value": 16
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "condition:98e1b01f07a8eb867db2b293319d831a076982be4df0c36cd0e7d9b245ae356a",
+            "reason": "Current task premise",
+            "source_id": "u2",
+            "source_type": "student",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 6,
+                "width": 2
+              },
+              "call_id": "call-tm2",
+              "capture": "mock",
+              "request_id": "r2-ch",
+              "result": {
+                "area": 12,
+                "length": 6,
+                "perimeter": 16,
+                "width": 2
+              },
+              "tool_name": "rectangle_metrics",
+              "tool_result_id": "m2",
+              "unit": null
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "receipt:5a390222484f08b8a06aada1a8e903d16e7ee344711e2343d925e9bf169c258f",
+            "reason": "Validated tool receipt",
+            "source_id": "tm2",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "length": 5,
+                "width": 3
+              },
+              "call_id": "call-tm1",
+              "capture": "mock",
+              "request_id": "r2-ch",
+              "result": {
+                "area": 15,
+                "length": 5,
+                "perimeter": 16,
+                "width": 3
+              },
+              "tool_name": "rectangle_metrics",
+              "tool_result_id": "m1",
+              "unit": null
+            },
+            "dependency_ids": [],
+            "evidence_ids": [],
+            "id": "receipt:8493c77da850d893bcf6de76ba846ee548bc2ac6196775b9a61f85f6ec23aef5",
+            "reason": "Validated tool receipt",
+            "source_id": "tm1",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "first_length": 5,
+                "first_width": 3,
+                "second_length": 6,
+                "second_width": 2,
+                "target_perimeter": 16
+              },
+              "call_id": "call-trv",
+              "capture": "mock",
+              "request_id": "r2-rv",
+              "result": {
+                "areas_differ": true,
+                "first": {
+                  "area": 15,
+                  "length": 5,
+                  "perimeter": 16,
+                  "width": 3
+                },
+                "is_counterexample": true,
+                "matches_target_perimeter": true,
+                "reason": "different_areas",
+                "second": {
+                  "area": 12,
+                  "length": 6,
+                  "perimeter": 16,
+                  "width": 2
+                },
+                "target_perimeter": 16
+              },
+              "tool_name": "verify_same_perimeter_counterexample",
+              "tool_result_id": "rv",
+              "unit": null
+            },
+            "dependency_ids": [
+              "condition:98e1b01f07a8eb867db2b293319d831a076982be4df0c36cd0e7d9b245ae356a"
+            ],
+            "evidence_ids": [],
+            "id": "receipt:c3d54cf887f421407f8614a9ebbebb3e04541b4fcc9117202ee768c4b6eca6f7",
+            "reason": "Supported by matching evidence",
+            "source_id": "trv",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          },
+          {
+            "content": {
+              "arguments": {
+                "first_length": 5,
+                "first_width": 3,
+                "second_length": 6,
+                "second_width": 2,
+                "target_perimeter": 16
+              },
+              "call_id": "call-tct",
+              "capture": "mock",
+              "request_id": "r2-ch",
+              "result": {
+                "areas_differ": true,
+                "first": {
+                  "area": 15,
+                  "length": 5,
+                  "perimeter": 16,
+                  "width": 3
+                },
+                "is_counterexample": true,
+                "matches_target_perimeter": true,
+                "reason": "different_areas",
+                "second": {
+                  "area": 12,
+                  "length": 6,
+                  "perimeter": 16,
+                  "width": 2
+                },
+                "target_perimeter": 16
+              },
+              "tool_name": "verify_same_perimeter_counterexample",
+              "tool_result_id": "ct",
+              "unit": null
+            },
+            "dependency_ids": [
+              "condition:98e1b01f07a8eb867db2b293319d831a076982be4df0c36cd0e7d9b245ae356a"
+            ],
+            "evidence_ids": [],
+            "id": "receipt:f112b1612ee07b10637d8dae5ed6bcfde679611843bcb9df82a9dd54d5323a59",
+            "reason": "Supported by matching evidence",
+            "source_id": "tct",
+            "source_type": "tool",
+            "status": "VERIFIED",
+            "version": 1
+          }
+        ],
+        "goal": "counterexample",
+        "issues": [],
+        "progress": {
+          "requested_agent": null,
+          "stagnant_steps": 0,
+          "steps": 0,
+          "stopped": false
+        },
+        "task_id": "T2",
+        "version": 1
+      }
+    }
+  },
+  "source": "offline_eiem_reducer_replay"
+}

@@ -83,8 +83,12 @@ def revise(state: DialogueState, ctx: EvidenceContext, event: DialogueEvent) -> 
     if candidates:
         ctx.revision_target = min(x.id for x in candidates)
     audit_reason = "Changed conditions: " + ", ".join(sorted(changed))
+    arguments = None if ctx.judgments is None else {
+        record.id: ctx.judgments.arguments[record.id]
+        for record in ctx.judgments.records.values() if record.version == state.version
+    }
     ctx.version_history[state.version] = RevisionAudit(event.event_id, state.model_copy(deep=True),
-                                                       frozenset(affected), search, audit_reason)
+                                                       frozenset(affected), search, audit_reason, arguments)
     # The BFS is a dependency audit. Only the replaced premises are retired here.
     ctx.graph.set_withdrawn(seeds)
     ctx.graph.change_version(ctx.version, ctx.version + 1)

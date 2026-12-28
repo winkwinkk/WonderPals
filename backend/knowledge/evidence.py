@@ -56,6 +56,26 @@ class TrustedReceipt:
 
 
 @dataclass(frozen=True)
+class ToolObservation:
+    """An attributed tool event that did not establish mathematical evidence."""
+
+    capture: Capture
+    receipt: ToolResult
+    failed: bool
+
+
+@dataclass(frozen=True)
+class NoCandidateObservation:
+    event_id: str
+    source: str
+    version: int
+    empty_slot: bool
+    trigger_ids: tuple[str, ...]
+    reason: str
+    pending_receipt_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Justification:
     id: str
     conclusion: str
@@ -119,6 +139,7 @@ class RevisionAudit:
     affected_ids: frozenset[str]
     search: VisitCounts
     reason: str
+    arguments: dict[str, LiveArguments] | None = None
 
 
 @dataclass
@@ -469,12 +490,14 @@ class EvidenceContext:
     requests: dict[str, AgentRequest] = field(default_factory=dict)
     revoked_requests: set[str] = field(default_factory=set)
     receipts: dict[str, TrustedReceipt] = field(default_factory=dict)
+    tool_observations: dict[str, ToolObservation] = field(default_factory=dict)
     seen_receipt_ids: set[str] = field(default_factory=set)
     call_ids: set[str] = field(default_factory=set)
     results: dict[str, AgentResult] = field(default_factory=dict)
     result_events: dict[str, str] = field(default_factory=dict)
     pending_by_receipt: dict[str, set[str]] = field(default_factory=dict)
     processed: dict[str, tuple[str, Disposition]] = field(default_factory=dict)
+    no_candidates: dict[str, NoCandidateObservation] = field(default_factory=dict)
     aliases: dict[str, str] = field(default_factory=dict)
     allow_fixture_inputs: bool = False
     maintenance_mode: MaintenanceMode = "incremental"
