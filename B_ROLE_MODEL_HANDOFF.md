@@ -253,3 +253,7 @@ if outcome.disposition == "ready":
 - **已完成**：角色请求校验、五工具策略、可信报告解析、独立复核约束、三类 EIEM 产物、测试回放和真实 SDK stdio 换题验证。
 - **未完成**：真实模型报告验收、好榜样 DSH 到 Math MCP 的完整链路、正式独立入口、生产交付信号。
 - **待联调**：C 接角色路由和可信回执，A 确认无产物结果及终止规则，三方确认账本事务和交付事件。先跑 T2 同卡和独立回执，再测 T3 迟到旧回执、T4 `VERIFY` 转 `CORRECT`，最后换数及测试工具故障。
+
+## 三方接线进展
+
+A 已补 `IntegratedRuntime`、证据会话事务和 `AGENT_REPORT`。`ready` 投递业务产物；`refuted`、`needs_evidence`、`report_only` 保留正常报告，由最新 B 状态决定继续或暂停，不当作空产物执行错误。详见 [接线说明](docs/ABC_Runtime_Integration.md)。测试使用真实本地 MCP、真实角色解析器与显式模型替身，未声明真实模型端到端验收完成。

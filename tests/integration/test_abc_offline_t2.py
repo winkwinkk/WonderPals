@@ -144,7 +144,7 @@ class FixtureRuntime:
         return receipt, event
 
     def execute_agent(self, request: AgentRequest) -> AgentResult:
-        self.sessions.register_request(request)
+        # The integrated Engine registers and commits the request before execution.
         self.requests.append(request)
         if (request.agent_id, request.action) == ("mischief", "CHALLENGE"):
             build_challenge_prompts(request)

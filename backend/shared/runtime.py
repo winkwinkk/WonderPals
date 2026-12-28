@@ -14,7 +14,7 @@ class DialogueEvent(Versioned):
     task_id: str
     type: Literal[
         "USER_INPUT", "USER_CONSTRAINT_CHANGED", "USER_STOP", "AGENT_RESULT",
-        "TOOL_RESULT", "AGENT_ERROR", "NO_CANDIDATE", "BUDGET_EXHAUSTED",
+        "TOOL_RESULT", "AGENT_ERROR", "AGENT_REPORT", "NO_CANDIDATE", "BUDGET_EXHAUSTED",
     ]
     source: str
     payload: dict[str, JsonValue]
@@ -43,6 +43,8 @@ class AgentResult(Versioned):
     collaboration_request: dict[str, JsonValue] | None
     tool_result_ids: list[str]
     error: str | None
+    disposition: Literal["ready", "refuted", "needs_evidence", "report_only"] = "ready"
+    report: dict[str, JsonValue] | None = None
 
 
 class ToolResult(Contract):

@@ -1,4 +1,6 @@
-# C 的第一批运行模块
+# 运行模块
+
+当前三方接线入口为 IntegratedRuntime + EvidenceSessionStore/EvidenceSessionAdapter，见文末和 [接线说明](../../docs/ABC_Runtime_Integration.md)。以下保留 C 初始基础模块的独立用法。
 
 本目录只实现运行基础设施；不改公共契约，不产生调度、终止或证据判断。
 无新增依赖。mock 不连接 DSH，不调用 MCP，不计作正式实测。
@@ -78,3 +80,7 @@ python -m venv .venv
 
 覆盖角色请求关联、mock 失败、会话隔离、深拷贝、停止/版本冲突、并发 step、
 异常释放锁、Engine 适配、日志脱敏、并发日志和 IO 异常。
+
+## 与 A/B 集成的新入口
+
+机灵鬼结构化产物、好榜样报告和 B 账本事务通过 `IntegratedRuntime`、`EvidenceSessionStore`、`EvidenceSessionAdapter` 接入 Engine。原有纯文本 DshExecutor 不变。详见 [A/B/C 接线说明](../../docs/ABC_Runtime_Integration.md)，其中区分正常无产物报告、真正执行失败，以及真实 MCP 与模型自主工具调用的边界。

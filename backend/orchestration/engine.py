@@ -6,7 +6,7 @@ were submitted against; B advances the version when applying a change.
 
 from dataclasses import dataclass, field
 from threading import RLock
-from typing import Callable, Protocol
+from typing import Callable, Literal, Protocol
 from uuid import uuid4
 
 from backend.shared.common import Policy
@@ -40,8 +40,13 @@ class Engine:
     sessions: Sessions
     policy: Policy = "dynamic"
     checkpoint: Checkpoint | None = None
+    dynamic_strategy: Literal["S1", "S2"] = "S1"
     _lock: RLock = field(default_factory=RLock, init=False)
     _busy: dict[str, bool] = field(default_factory=dict, init=False)
+
+    def __post_init__(self):
+        if self.dynamic_strategy not in {"S1", "S2"}:
+            raise ValueError("动态策略必须为 S1 或 S2")
 
     def _load(self, run_id):
         snap = self.sessions.load(run_id).model_copy(deep=True)
@@ -80,6 +85,10 @@ class Engine:
             snap.last_schedule = None
         if event.type == "USER_STOP":
             updated.progress.stopped = True
+        if event.type in {"AGENT_REPORT", "AGENT_RESULT"} and event.payload.get("report"):
+            snap.messages.append({"event_id": event.event_id, "agent_id": event.source,
+                "version": event.version, "disposition": event.payload.get("disposition", "ready"),
+                "report": event.payload["report"]})
         snap.state = updated
         if (updated.task_id, updated.version) != (s.task_id, s.version):
             snap.last_schedule = None
@@ -104,7 +113,12 @@ class Engine:
             result.version,
         ) != (req.agent_id, req.request_id, req.version):
             return "AGENT_ERROR", {"error": "执行结果与请求不匹配"}
-        if result.error or not result.artifact_type or not result.artifact:
+        if not result.error and result.disposition in {"refuted", "needs_evidence", "report_only"}:
+            if (not result.report or result.artifact_type is not None or result.artifact is not None
+                    or result.proposed_claims):
+                return "AGENT_ERROR", {"error": "无产物结果缺少正常报告或混入业务产物"}
+            return "AGENT_REPORT", result.model_dump(mode="json")
+        if result.error or result.disposition != "ready" or not result.artifact_type or not result.artifact:
             return "AGENT_ERROR", {
                 "error": result.error or "缺少有效产物",
                 "result_id": result.result_id,
@@ -113,6 +127,15 @@ class Engine:
 
     def step(self, run_id: str) -> SessionSnapshot:
         with self._lock:
+            if run_id in self._busy:
+                return self._load(run_id)
+        if callable(getattr(type(self.sessions), "step_guard", None)):
+            with self.sessions.step_guard(run_id):
+                return self._step(run_id)
+        return self._step(run_id)
+
+    def _step(self, run_id: str) -> SessionSnapshot:
+        with self._lock:
             snap = self._load(run_id)
             if run_id in self._busy or snap.control_decision.status != "CONTINUE":
                 return snap
@@ -120,7 +143,9 @@ class Engine:
             snap.control_decision = evaluate(s)
             if snap.control_decision.status != "CONTINUE":
                 return self._save(snap)
-            d = schedule(s, self.policy)
+            d = schedule(s, self.policy, coverage=(
+                self.policy == "dynamic" and self.dynamic_strategy == "S2"
+            ))
             snap.last_schedule = d
             meta = dict(
                 event_id=uuid4().hex,
@@ -162,10 +187,15 @@ class Engine:
             )
             # Reserve one step even if the result later becomes obsolete.
             s.progress.steps += 1
+            register = getattr(self.sessions, "register_request", None)
+            if register is not None:
+                register(req)
             self._save(snap)
             self._busy[run_id] = False
         try:
             kind, payload = self._execute(req)
+            take_tools = self.runtime.take_tool_events if callable(getattr(type(self.runtime), "take_tool_events", None)) else None
+            tool_events = take_tools(req.request_id) if take_tools is not None else []
             event = DialogueEvent(
                 **meta,
                 type=kind,
@@ -175,9 +205,18 @@ class Engine:
                 current = self._load(run_id)
                 before = current.state
                 if self._busy[run_id]:
+                    for incoming in tool_events:
+                        discarded = incoming.model_copy(deep=True)
+                        discarded.payload["discarded"] = True
+                        self.runtime.log_event(discarded)
                     event.payload["discarded"] = True
                     self.runtime.log_event(event)
                     return current
+                for incoming in tool_events:
+                    if incoming.type != "TOOL_RESULT" or incoming.payload.get("receipt", {}).get("request_id") != req.request_id:
+                        raise ValueError("工具事件与当前执行请求不匹配")
+                    self._apply(current, incoming)
+                before = current.state
                 if not self._apply(current, event):
                     return current
                 # B owns semantic progress. The engine owns the reserved step
@@ -187,11 +226,17 @@ class Engine:
                     current.state.progress.stagnant_steps = (
                         before.progress.stagnant_steps + 1
                     )
-                elif self.checkpoint:
+                elif kind == "AGENT_RESULT" and self.checkpoint:
                     extra = self.checkpoint(current.state.model_copy(deep=True), event)
                     if extra is not None:
                         self._apply(current, extra)
                 current.control_decision = evaluate(current.state)
+                if kind == "AGENT_REPORT" and current.control_decision.status == "CONTINUE":
+                    next_decision = schedule(current.state, "dynamic", coverage=self.dynamic_strategy == "S2")
+                    if (next_decision.agent_id is None or (next_decision.agent_id, next_decision.action, next_decision.target_id)
+                            == (req.agent_id, req.action, req.target_id)):
+                        current.control_decision.status = "PAUSED"
+                        current.control_decision.reason = "已记录角色报告，等待新证据或交付"
                 return self._save(current)
         finally:
             with self._lock:
