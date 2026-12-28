@@ -80,3 +80,31 @@ GET /sessions/{session_id}/evidence?version=1&claim_id={claim_id}
 ```
 
 `experiments.metrics.evidence` 提供 `evidence_completeness(case, view)`、`evaluate_revision(view)`、`evaluate_correction(view, trace, trace_complete=True)`。`view` 使用配对读取的快照与账本，`trace` 按时间传入实际控制快照，只有轨迹确实完整时才传 `trace_complete=True`。正式模式拒绝 `mock` 工具作为证明和测试交付计分。离线回放显式传 `mode="fixture"`。夹具使用测试回执；合成冲突用例的假设有明确标记。更多验收口径见 [B-10 联调准备](docs/B_Final_Integration_Readiness.md)。
+
+## B-11.1 离线联调结果
+
+[T2 联调测试](tests/integration/test_abc_offline_t2.py)使用实际控制路由、A Engine、C `SessionStore` 与 `EngineSessionAdapter`、B reducer、好榜样解析器以及证据查询路由。测试执行器提供角色报告和四条模拟回执。测试适配器暂存请求和 EIEM 更新，C 的快照 CAS 保存成功后才发布配对账本。测试交付也通过 Engine 提交，明确转给 `plan_fixture_delivery`。实际模型请求为 0，未调用 DSH 和 MCP。
+
+| 事件 | 实测结果 |
+| --- | --- |
+| 学生输入 `USER_INPUT` | 版次 1，猜想待核验，产生 `CHALLENGE`，A 返回 `CONTINUE`。 |
+| 捣蛋鬼返回挑战卡 | `AGENT_RESULT` 先到。卡片 `PENDING`，等待 `m1/m2/ct`。 |
+| `NO_CANDIDATE` | B 登记待回执，A 返回 `PAUSED`，没有新增角色调用。 |
+| 两条度量回执 `m1/m2` | 周长均为 16，面积为 15、12；A 收到外部事件后重新评估为 `CONTINUE`，卡片仍待反例核验。 |
+| 反例核验回执 `ct` | 卡片 `VERIFIED`、原猜想被驳回，完成 `valid_pair`，产生同卡 `PEER_REVIEW`。 |
+| 好榜样回执 `rv` 和复核产物 | 新工具调用先登记，再通过实际 `parse_report` 注册 `review`。完成 `peer_review`，A 仍为 `CONTINUE`。通过查询 API 可追溯同一张卡及四次独立标识的模拟调用。 |
+| 标记测试交付 | 同卡 `delivered` 成立，A 返回 `COMPLETED`。之后再请求推进，仍只有两次角色调用。 |
+
+共核验 11 次快照保存和 9 次 EIEM 修订，全部处于任务版本 1。两次仅预留步数的快照保存不会推进 EIEM 修订。另一用例注入真实 `SessionStore` CAS 冲突，确认暂存账本没有发布，证据读取因配对不一致而拒绝。
+
+运行命令为 `.\.venv\Scripts\python.exe -m unittest tests.integration.test_abc_offline_t2 -v`。
+
+| 接口 | 已验证及下一步 |
+| --- | --- |
+| `Engine.step → Runtime.execute_agent` | 同步请求和 `AgentResult` 已兼容。C 的真实执行器需按角色分派，并区分教学报告和可核验产物。 |
+| 请求登记与双向投递 | B 支持两种到达顺序。生产中需由 A、C 约定请求何时登记、谁提交工具事件，以及如何与返回的产物去重。C 现有 worker 的对外事件投影未包含工具回执。 |
+| 快照及账本 | C 会话 CAS 已可复用。测试配对证明了接入契约可行；C 仍需提供统一的生产读写事务和鉴权后的证据读取器。 |
+| 好榜样无产物 | `needs_evidence`、`refuted`、`report_only` 走现有 Engine 会被视为执行错误。由 A、C 共同决定合法投递方式及停滞计数。 |
+| 机灵鬼产物 | `explanation_card` 用于讲解。T3、T4 还需结构化 `calculation`、`comparison` 和本次回执。C 提供适配，B 复核字段和证明目标。 |
+| 等待及恢复 | 当前会因无候选而 `PAUSED`；接受外部回执后可恢复。A 确认等待中的自动推进及恢复条件。 |
+| 用户交付 | 测试信号已验证终止门槛。A、C 需确认实际消息投递成功的可信事件，B 将其绑定为同任务、同版及同卡证据。 |
