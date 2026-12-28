@@ -109,3 +109,7 @@ B 将正常报告保存在独立 reports 中，不参与数学证明重建。正
 测试：`python -m unittest tests.integration.test_mischief_runtime -v`。新增七项测试覆盖空会话 T2、换数、独立复核、未找到反例、真实工具错误、伪造引用、错误数学、委托部分失败及队列隔离。验证使用真实本地 MCP、真实 B 与角色解析器、明确的模型替身，不代表真实模型输出验收。
 
 捣蛋鬼执行器补齐后，全量 196 项测试通过，pip check 无冲突。最新全量输出保存在被忽略的 runs/mischief-full-tests.txt；前述 189 项为三接口接线完成时的历史结果。
+
+## 上传前同步基线
+
+已合入 main 的 7b0f496。B 新增证据查询、指标和离线三方测试；无候选事件保留 B 的 NoCandidateObservation 审计，A 的正常报告与停止处理继续生效。B 离线 T2 运行层的重复请求登记已移除，执行前由 Engine 统一登记。合并后全量 226 项通过，pip check 无依赖冲突。

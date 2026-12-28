@@ -2,7 +2,7 @@
 
 ## 当前停止节点
 
-A 的调度、编排、实验框架已与真实 B、本地真实 MCP 和 C 的会话基础设施接线。IntegratedRuntime 提供 DSH 模型入口；自动化验证使用明确的模型替身，会话为单进程内存事务，交付仍使用测试信号。当前全量 196 项测试通过，下一阶段是确认真实模型回答和正式交付流程。
+A 的调度、编排、实验框架已与真实 B、本地真实 MCP 和 C 的会话基础设施接线。IntegratedRuntime 提供 DSH 模型入口；自动化验证使用明确的模型替身，会话为单进程内存事务，交付仍使用测试信号。当前全量 226 项测试通过，下一阶段是确认真实模型回答和正式交付流程。
 
 目前提供：
 
@@ -23,7 +23,7 @@ A 的调度、编排、实验框架已与真实 B、本地真实 MCP 和 C 的�
 .\.venv\Scripts\python.exe -m experiments.eiem_mcp_batch
 ```
 
-当前检查：196 项全量测试通过，pip check 无冲突；历史批跑报告保留各自运行时的测试数量。模拟工具结果见 experiments/EIEM_Batch_Report.md，真实 MCP 结果见 experiments/MCP_Integration_Report.md。费用不估算，模型用量为 null。runs/、.env、.venv 和原始日志均不提交。
+当前检查：226 项全量测试通过，pip check 无冲突；历史批跑报告保留各自运行时的测试数量。模拟工具结果见 experiments/EIEM_Batch_Report.md，真实 MCP 结果见 experiments/MCP_Integration_Report.md。费用不估算，模型用量为 null。runs/、.env、.venv 和原始日志均不提交。
 
 ## C 接入顺序
 
@@ -57,3 +57,5 @@ A 的调度、编排、实验框架已与真实 B、本地真实 MCP 和 C 的�
 最新入口为 IntegratedRuntime + EvidenceSessionStore/EvidenceSessionAdapter，详细组装、报告语义和边界见 [三方接线说明](docs/ABC_Runtime_Integration.md)。已接通机灵鬼的 calculation/comparison、快照与证据账本原子保存，以及 needs_evidence/refuted/report_only 的正常报告投递。原 DshExecutor 文本入口保留。正式模型验收、生产交付和持久化仍待后续联调。
 
 捣蛋鬼执行器已接入 IntegratedRuntime，T2 可从题面直接启动挑战，再转好榜样独立复核。委托执行器的工具事件会统一收取、隔离并转交，部分失败时保留实际回执。详见 docs/ABC_Runtime_Integration.md；模型回答仍待真实配置验收。
+
+上传前已同步 main 的 7b0f496（B 的证据查询、指标与三方离线 T2 更新），合并后全量 226 项通过，pip check 无冲突。无候选事件采用 B 的专用审计路径，同时保留 A 的 AGENT_REPORT 与 USER_STOP 支持；请求统一由 Engine 登记，离线运行层不再重复登记。最新测试日志为 runs/upload-integration-tests.txt（不提交）。

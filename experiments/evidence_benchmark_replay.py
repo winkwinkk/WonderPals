@@ -81,7 +81,7 @@ class Replay:
         assert evaluate(self.state).status == "COMPLETED"
 
 
-def t2(replay):
+def t2(replay, *, deliver=True):
     fixture = json.loads((ROOT.parent / "fixtures/state/t2.eiem.mock.json").read_text(encoding="utf-8"))
     # Preserve the checked-in event IDs and card references while using this replay's isolated scope.
     for entry in fixture["steps"]:
@@ -103,7 +103,8 @@ def t2(replay):
     card = replay.context.aliases["k"]
     assert replay.context.judgments.records[card].status == "VERIFIED"
     assert replay.state.completed_subgoals == ["valid_pair", "peer_review"]
-    replay.deliver(card)
+    if deliver:
+        replay.deliver(card)
 
 
 def solve(replay, label, perimeter, width, area, target, action):
