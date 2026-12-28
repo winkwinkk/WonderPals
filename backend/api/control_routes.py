@@ -9,6 +9,7 @@ from pydantic import PositiveInt
 from backend.orchestration.engine import Engine
 from backend.shared.common import AgentId, Contract
 from backend.shared.runtime import DialogueEvent, SessionSnapshot
+from .feedback import Feedback, describe
 
 POST_PATHS = ("/sessions/{id}/messages", "/sessions/{id}/step", "/sessions/{id}/stop")
 
@@ -76,5 +77,11 @@ def build_router(engine: Engine, resolve_run_id: Callable[[str], str]) -> APIRou
     @router.post(POST_PATHS[2])
     def stop(id: str) -> SessionSnapshot:
         return submit(id)
+
+    @router.get("/sessions/{id}/feedback")
+    def feedback(id: str) -> Feedback:
+        run = resolve(id)
+        with engine._lock:
+            return describe(engine.sessions.load(run))
 
     return router

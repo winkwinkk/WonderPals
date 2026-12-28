@@ -6,7 +6,7 @@ were submitted against; B advances the version when applying a change.
 
 from dataclasses import dataclass, field
 from threading import RLock
-from typing import Callable, Protocol
+from typing import Callable, Literal, Protocol
 from uuid import uuid4
 
 from backend.shared.common import Policy
@@ -40,8 +40,13 @@ class Engine:
     sessions: Sessions
     policy: Policy = "dynamic"
     checkpoint: Checkpoint | None = None
+    dynamic_strategy: Literal["S1", "S2"] = "S1"
     _lock: RLock = field(default_factory=RLock, init=False)
     _busy: dict[str, bool] = field(default_factory=dict, init=False)
+
+    def __post_init__(self):
+        if self.dynamic_strategy not in {"S1", "S2"}:
+            raise ValueError("动态策略必须为 S1 或 S2")
 
     def _load(self, run_id):
         snap = self.sessions.load(run_id).model_copy(deep=True)
@@ -120,7 +125,9 @@ class Engine:
             snap.control_decision = evaluate(s)
             if snap.control_decision.status != "CONTINUE":
                 return self._save(snap)
-            d = schedule(s, self.policy)
+            d = schedule(s, self.policy, coverage=(
+                self.policy == "dynamic" and self.dynamic_strategy == "S2"
+            ))
             snap.last_schedule = d
             meta = dict(
                 event_id=uuid4().hex,

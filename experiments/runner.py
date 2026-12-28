@@ -4,6 +4,7 @@ import csv
 import json
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Literal
 from uuid import uuid4
 
 from backend.orchestration.engine import Engine
@@ -20,6 +21,11 @@ class Config:
     tools: tuple[str, ...]
     max_steps: int = 12
     temperature: float = 0
+    dynamic_strategy: Literal["S1", "S2"] = "S1"
+
+    def __post_init__(self):
+        if self.dynamic_strategy not in {"S1", "S2"}:
+            raise ValueError("动态策略必须为 S1 或 S2")
 
 
 @dataclass
@@ -67,6 +73,7 @@ def run_suite(
                 case_id=cid,
                 run_id=run,
                 policy=policy,
+                strategy=config.dynamic_strategy if policy == "dynamic" else "S0",
                 simulated=simulated,
                 config=vars(config).copy(),
                 case=case,
@@ -111,6 +118,7 @@ def run_suite(
                     for k in (
                         "case_id",
                         "policy",
+                        "strategy",
                         "run_id",
                         "simulated",
                         "verdict",
@@ -166,6 +174,7 @@ def play(engine: Engine, report, eligible):
     engine = replace(
         engine,
         policy=report["policy"],
+        dynamic_strategy=report["config"].get("dynamic_strategy", "S1"),
         runtime=Recorder(engine.runtime, events),
         checkpoint=checkpoint,
     )
@@ -185,7 +194,12 @@ def play(engine: Engine, report, eligible):
         batch = events[index:]
         if not batch:
             raise RuntimeError("缺少执行记录")
-        payload = batch[0]["payload"]
+        executions = [e for e in batch if e["type"] in {
+            "AGENT_RESULT", "AGENT_ERROR", "NO_CANDIDATE"
+        } and "decision" in e["payload"]]
+        if len(executions) != 1:
+            raise RuntimeError("每步必须有且仅有一条调度执行记录")
+        payload = executions[0]["payload"]
         report["trace"].append(
             dict(
                 decision=payload["decision"],
