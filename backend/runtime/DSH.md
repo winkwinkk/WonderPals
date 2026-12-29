@@ -7,7 +7,9 @@
 - 已实际启动 bundled sdk-minimal，完成 Python SDK 初始化握手和正常关闭。
 - 已验证 clever-text.patch.yml 能解析并合并。
 - 本批新增的离线测试使用明确的测试替身，不计作真实模型实测。
-- 项目尚缺 DSH_MODEL、DEEPSEEK_API_KEY；真实模型回答未验证。
+- 支持 ecnu-chat（ChatECNU）与 deepseek-official 两条明确路由。
+- ChatECNU 的 sdk-minimal + llm-pi-ai 路由已完成本机 SDK 初始化握手，未发送模型请求。
+- 真实模型回答仍未验证；密钥需要来自所选服务的本地配置。
 - 当前没有 DSH→Math MCP 连接，不把 Python 的 MCP Server 测试当作这条链路。
 
 ## 安装和配置
@@ -20,10 +22,34 @@
 Copy-Item .env.example .env
 ```
 
-在本地 .env 填写 DEEPSEEK_API_KEY、DSH_MODEL 和实际 DEEPSEEK_BASE_URL。
-环境变量优先于 .env。默认地址为 DeepSeek 官方端点，不默认指定模型。
-兼容服务（例如 ChatECNU）必须确认真实地址、模型 ID 以及 DeepSeek 协议兼容性；
-此配置不会自动读取全局 ~/.dsh 的密钥或更改用户已有登录信息。
+当前 .env.example 优先使用本机原 DSH Web 已配置的 ChatECNU 服务：
+
+```dotenv
+DSH_PROVIDER=ecnu-chat
+DSH_MODEL=ecnu-plus
+ECNU_CHAT_BASE_URL=https://chat.ecnu.edu.cn/open/api/v1
+ECNU_CHAT_API_KEY=在本地填写你的学校服务密钥
+```
+
+该路由通过 DSH 内置的 llm-pi-ai、openai-completions 协议访问 ChatECNU，
+不需要 DEEPSEEK_API_KEY。运行时仅生成不含密钥的 Provider 补丁，并关闭直接 DeepSeek 路由。
+仍由官方 DSH Python SDK 发起模型调用，不直接请求模型 HTTP API。
+
+只有主动选择官方服务时才填写：
+
+```dotenv
+DSH_PROVIDER=deepseek-official
+DSH_MODEL=实际官方模型ID
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+DEEPSEEK_API_KEY=在本地填写官方密钥
+```
+
+环境变量优先于 .env。未指定 Provider 时默认 ecnu-chat（模型默认 ecnu-plus）；
+兼容旧配置：只有 DEEPSEEK_API_KEY 而没有 ECNU_CHAT_API_KEY 时，自动选择官方路由。
+指定 Provider 后不会跨服务借用密钥。当前未实现百炼路由。
+此配置不会自动解密或导入全局 ~/.dsh 的保存密钥，也不改用户已有登录信息。
+如果原来的 ECNU_CHAT_API_KEY 已在当前进程的环境变量中，无需再次填写；
+如果原来仅保存在 DSH 的凭证存储中，还需另做明确的凭证存储适配。
 不要在聊天、截图、命令行参数或仓库中暴露密钥。
 
 ## 两个真实任务
@@ -43,7 +69,7 @@ Copy-Item .env.example .env
 链路：AgentRequest → clever Prompt → DshAdapter → Python worker → 官方 SDK
 → bundled DSH runtime → 模型 → 讲解卡严格校验 → AgentResult + JSONL。
 
-SDK 采用 sdk-minimal；DSH_SYSTEM_PROMPT 设置真实系统指令。补丁关闭 shell、
+SDK 采用 sdk-minimal；DSH_PROVIDER 决定模型路由，DSH_SYSTEM_PROMPT 设置系统指令。补丁关闭 shell、
 图片读取、日志上传、包清单上传、自动压缩和模型重试。本批仅文本模式，数学
 解释仍待 B 核验。后续接 MCP 时需显式修改 C 的 profile，并采集真实工具事件。
 

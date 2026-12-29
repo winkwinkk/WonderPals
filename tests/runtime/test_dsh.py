@@ -24,8 +24,37 @@ class DshTests(unittest.TestCase):
 
     def test_missing_configuration(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict("os.environ", {}, clear=True):
-            with self.assertRaisesRegex(DshError, "DSH_MODEL.*DEEPSEEK_API_KEY"):
+            with self.assertRaisesRegex(DshError, "ECNU_CHAT_API_KEY"):
                 DshSettings.from_env(Path(temp) / "missing")
+
+    def test_ecnu_needs_only_its_own_key_and_legacy_deepseek_still_works(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "missing"
+            with patch.dict("os.environ", {"DSH_PROVIDER": "ecnu-chat", "ECNU_CHAT_API_KEY": "test-ecnu"}, clear=True):
+                settings = DshSettings.from_env(path)
+                self.assertEqual((settings.provider, settings.model, settings.key_env), ("ecnu-chat", "ecnu-plus", "ECNU_CHAT_API_KEY"))
+            with patch.dict("os.environ", {"DEEPSEEK_API_KEY": "test-deepseek", "DSH_MODEL": "test"}, clear=True):
+                self.assertEqual(DshSettings.from_env(path).provider, "deepseek-official")
+
+    def test_ecnu_worker_uses_real_pi_adapter_without_secret_in_patch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            adapter = DshAdapter(DshSettings(model="ecnu-plus", api_key="test-ecnu", provider="ecnu-chat",
+                base_url="https://chat.ecnu.edu.cn/open/api/v1", home=Path(temp)))
+            child = Mock(returncode=0)
+            captured = []
+            def communicate(payload, **kwargs):
+                data = json.loads(payload); captured.append(data)
+                return json.dumps({"session_id": data["session_id"], "finish_reason": "completed"}), ""
+            child.communicate.side_effect = communicate
+            with patch("backend.runtime.dsh_adapter.subprocess.Popen", return_value=child) as spawn:
+                adapter.run("system", "user", agent_id="clever")
+                self.assertEqual(spawn.call_args.kwargs["env"]["ECNU_CHAT_API_KEY"], "test-ecnu")
+            config = captured[0]["config"]
+            self.assertEqual(config["provider"], "ecnu-chat")
+            self.assertNotIn("base_url", config)
+            patch_text = Path(config["patches"][-1]).read_text("utf-8")
+            self.assertIn("@deepseek-ai/dsh-llm-pi-ai", patch_text)
+            self.assertNotIn("test-ecnu", patch_text)
 
     def test_adapter_passes_prompt_and_isolates_sessions_without_key_in_payload(self):
         with tempfile.TemporaryDirectory() as temp:
