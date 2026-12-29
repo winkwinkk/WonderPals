@@ -8,6 +8,19 @@
 - B（b）：好榜样、状态、证据、纠偏与数学工具。
 - C（c）：机灵鬼、模型执行、会话与 Web 页面。
 
+## 本地 API 应用
+
+安装 requirements.txt 中的项目依赖后，运行：
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.api.app:app --host 127.0.0.1 --port 8000
+```
+
+打开 http://127.0.0.1:8000/docs。应用提供创建/查询会话、独立执行三个角色，
+并挂载群聊控制、证据查询及学生反馈路由。真实模型调用需另安装
+`backend/runtime/requirements-dsh.txt` 并配置本地 `.env`；未配置时仍可创建和读取会话。
+请求格式、受控题面与当前验收边界见 [C 的 FastAPI 应用说明](docs/C_FastAPI_Application.md)。
+
 ## 本地验证
 
 在仓库根目录使用 PowerShell 和 Python 3.12，无需模型密钥：
