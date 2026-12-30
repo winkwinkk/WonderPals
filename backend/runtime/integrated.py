@@ -13,7 +13,7 @@ from backend.shared.runtime import AgentResult, DialogueEvent, ToolResult
 
 
 class IntegratedRuntime:
-    """VERIFY can retry teaching JSON once. Other roles can be injected explicitly.
+    """Structured VERIFY and CHALLENGE each allow one model format retry.
 
     Tools run in this trusted Python boundary before the DSH text request;
     this does not claim the DSH model autonomously called an MCP tool.
@@ -37,50 +37,81 @@ class IntegratedRuntime:
             self._queued.setdefault(request.request_id, []).append(event)
         return event, ToolResult.model_validate(event.payload["receipt"], strict=True)
 
-    def _mischief(self, request, result, run_model):
+    def _mischief_reply(self, phase, schema, prompts, retry_prompt, run_model, diagnostics):
+        system, user = prompts
+        retries_left = not any(entry["attempt"] == 2 for entry in diagnostics)
+        for attempt in range(1, 3 if retries_left else 2):
+            detail = {"phase": phase, "attempt": attempt}
+            try:
+                response = run_model(system, user, agent_id="mischief")
+            except Exception:
+                diagnostics.append({**detail, "stage": "model_execution"})
+                raise
+            raw = response.get("final_response") if isinstance(response, Mapping) else None
+            if isinstance(raw, str):
+                detail["output_chars"] = len(raw)
+            try:
+                parsed, metadata = mischief.decode_reply(response, schema)
+            except mischief.MischiefOutputError as exc:
+                diagnostics.append({**detail, "stage": exc.stage, **exc.details})
+                if attempt == 2 or not retries_left or not exc.retryable:
+                    raise
+                system += "\n" + retry_prompt
+            else:
+                diagnostics.append({**detail, "stage": "accepted", **metadata})
+                return parsed
+
+    def _mischief(self, request, result, run_model, diagnostics):
         state = mischief.current_state(request)
-        system, user = mischief.planning_prompts(request)
-        response = run_model(system, user, agent_id="mischief")
-        plan = mischief.CandidatePlan.model_validate_json(response["final_response"], strict=True)
+        plan = self._mischief_reply("candidate_plan", mischief.CandidatePlan, mischief.planning_prompts(request),
+                                    mischief.PLAN_RETRY, run_model, diagnostics)
         if not plan.candidates:
             result.disposition = "report_only"
             result.report = {"explanation": plan.reason, "pending_checks": ["尚无两组候选，不能据此判断猜想成立。"]}
             return
-        receipts = []
+        observations = []
         for candidate in plan.candidates:
-            _, receipt = self._tool(request, "rectangle_metrics", candidate.model_dump())
-            receipts.append(receipt)
-            if receipt.error:
+            event, receipt = self._tool(request, "rectangle_metrics", candidate.model_dump())
+            if receipt.error is not None or event.payload.get("is_error") is True:
+                diagnostics.append({"phase": "math_tools", "attempt": 0, "stage": "metrics_error"})
                 result.disposition = "needs_evidence"
                 result.report = {"explanation": "候选计算未成功，暂不能建立反例，请检查条件或等待工具恢复。"}
                 return
-        first, second = plan.candidates
-        arguments = {"first_length": first.length, "first_width": first.width,
-            "second_length": second.length, "second_width": second.width,
-            "target_perimeter": state.constraints["perimeter"]}
-        _, verified = self._tool(request, "verify_same_perimeter_counterexample", arguments)
-        receipts.append(verified)
-        if verified.error:
+            observations.append((event, receipt))
+        arguments = mischief.counterexample_arguments(plan, state.constraints["perimeter"])
+        event, verified = self._tool(request, "verify_same_perimeter_counterexample", arguments)
+        if verified.error is not None or event.payload.get("is_error") is True:
+            diagnostics.append({"phase": "math_tools", "attempt": 0, "stage": "counterexample_tool_error"})
             result.disposition = "needs_evidence"
             result.report = {"explanation": "反例核验工具未成功，暂不能确认反例。"}
             return
-        if verified.result["is_counterexample"] is not True:
+        observations.append((event, verified))
+        try:
+            trusted = []
+            for event, receipt in observations:
+                capture = self.tools.capture(event)
+                if capture is None:
+                    raise ValueError("Missing trusted T2 capture")
+                trusted.append(TrustedReceipt(capture, receipt,
+                    record_id(capture.scope, "receipt", capture.version, capture.call_id)))
+            facts = mischief.prepare_challenge(request, plan, tuple(trusted))
+        except ValueError:
+            diagnostics.append({"phase": "math_tools", "attempt": 0, "stage": "receipt_mismatch"})
+            raise
+        if facts is None:
+            diagnostics.append({"phase": "math_tools", "attempt": 0, "stage": "no_counterexample"})
             result.disposition = "report_only"
             result.report = {"explanation": "两组候选未通过同周长反例核验，不能据此推翻或确认猜想。",
                              "reason": verified.result["reason"]}
             return
-        system, user = mischief.final_prompts(request, receipts)
-        response = run_model(system, user, agent_id="mischief")
-        card = mischief.parse_challenge(response["final_response"], request, receipts)
+        teaching = self._mischief_reply("challenge_teaching", mischief.ChallengeTeaching, facts.teaching_prompts(),
+                                        mischief.TEACHING_RETRY, run_model, diagnostics)
+        card = facts.build_card(request, teaching)
         result.report = card.model_dump(mode="json")
-        if not card.candidates:
-            result.disposition = "report_only"
-            return
         result.artifact_type, result.artifact = "challenge", card.model_dump(mode="json")
         result.references = card.references
-        result.tool_result_ids = [r.tool_result_id for r in receipts]
-        if card.collaboration_request:
-            result.collaboration_request = {"kind": "PEER_REVIEW", "message": card.collaboration_request}
+        result.tool_result_ids = [r.tool_result_id for r in facts.receipts]
+        result.collaboration_request = {"kind": "PEER_REVIEW", "message": card.collaboration_request}
 
     def _verify_role_model(self, request, run_model, diagnostics):
         stage = "request_context"
@@ -140,16 +171,17 @@ class IntegratedRuntime:
             proposed_claims=[], references=[], tool_result_ids=[], collaboration_request=None, error=None)
         responses = []
         verify_diagnostics = [] if request.agent_id == "role_model" and request.action == "VERIFY" else None
+        mischief_diagnostics = [] if request.agent_id == "mischief" and request.action == "CHALLENGE" else None
         def run_model(system, user, *, agent_id):
             response = self.adapter.run(system, user, agent_id=agent_id)
-            if verify_diagnostics is None:
+            if verify_diagnostics is None and mischief_diagnostics is None:
                 responses.append(response)
             elif isinstance(response, dict) and isinstance(response.get("events"), list):
                 responses.append({"events": [e for e in response["events"] if isinstance(e, dict)]})
             return response
         try:
-            if request.agent_id == "mischief":
-                self._mischief(request, result, run_model)
+            if mischief_diagnostics is not None:
+                self._mischief(request, result, run_model, mischief_diagnostics)
             elif request.agent_id == "clever":
                 name, arguments = clever.tool_plan(request)
                 event, receipt = self._tool(request, name, arguments)
@@ -205,6 +237,7 @@ class IntegratedRuntime:
             payload={"result_id": result.result_id, "disposition": result.disposition,
                      "report": result.report, "error": result.error,
                      **({"verify_diagnostics": verify_diagnostics} if verify_diagnostics is not None else {}),
+                     **({"mischief_diagnostics": mischief_diagnostics} if mischief_diagnostics is not None else {}),
                      "usage": {"model_requests": len(attempts) if attempts else None,
                                "input_tokens": total("inputTokens"), "output_tokens": total("outputTokens")}}))
         return result

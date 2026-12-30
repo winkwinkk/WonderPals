@@ -123,6 +123,48 @@ class ApplicationTests(TestCase):
         self.assertEqual(len(data["result"]["tool_result_ids"]), 3)
         self.assertNotIn("peer_review", data["snapshot"]["state"]["completed_subgoals"])
 
+    def test_t2_evidence_api_preserves_same_card_and_all_real_mcp_invocations(self):
+        created = self.create()
+        path = f"/sessions/{created['session_id']}"
+        start = len(self.tools.audit)
+        self.assertEqual(self.client.post(path + "/messages", json={
+            "text": "周长为16的长方形面积一定相同吗？请举例并复核。"
+        }).status_code, 200)
+        challenge = self.client.post(path + "/step")
+        self.assertEqual(challenge.status_code, 200)
+        self.assertEqual(challenge.json()["state"]["completed_subgoals"], ["valid_pair"])
+        review = self.client.post(path + "/step")
+        self.assertEqual(review.status_code, 200)
+        snapshot = review.json()
+        self.assertEqual(snapshot["state"]["completed_subgoals"], ["valid_pair", "peer_review"])
+        self.assertEqual(snapshot["control_decision"]["status"], "CONTINUE")
+        result = self.client.get(path + "/evidence", params={"version": 1})
+        self.assertEqual(result.status_code, 200)
+        version, = result.json()["versions"]
+        records = {item["id"]: item for item in version["records"]}
+        card, = [row for row in records.values() if row["content"].get("goal_key") == "valid_pair"]
+        peer, = [row for row in records.values() if row["content"].get("goal_key") == "peer_review"]
+        self.assertEqual(snapshot["last_schedule"]["target_id"], card["id"])
+        self.assertEqual((card["status"], peer["status"]), ("VERIFIED", "VERIFIED"))
+        card_proof, = [item for item in card["proofs"] if item["selected"]]
+        review_proof, = [item for item in peer["proofs"] if item["selected"]]
+        self.assertEqual(review_proof["independent_of"], card["id"])
+        self.assertEqual(review_proof["dependency_ids"], [card["id"]])
+        original = [records[record_id]["tool"] for record_id in card_proof["evidence_ids"]]
+        checked, = [records[record_id]["tool"] for record_id in review_proof["evidence_ids"]]
+        self.assertEqual(sorted(item["tool_name"] for item in original),
+                         ["rectangle_metrics", "rectangle_metrics", "verify_same_perimeter_counterexample"])
+        counterexample, = [item for item in original if item["tool_name"] == checked["tool_name"]]
+        self.assertEqual(counterexample["arguments"], checked["arguments"])
+        self.assertEqual(counterexample["result"], checked["result"])
+        self.assertTrue(checked["result"]["is_counterexample"])
+        self.assertEqual(checked["agent_id"], "role_model")
+        self.assertNotIn(checked["request_id"], {item["request_id"] for item in original})
+        self.assertEqual({item["mode"] for item in original + [checked]}, {"mcp_stdio"})
+        self.assertEqual({item["call_id"] for item in original + [checked]},
+                         {call["call_id"] for call in self.tools.audit[start:]})
+        self.assertEqual(len(self.tools.audit[start:]), 4)
+
     def test_independent_verifier_uses_student_claim_and_real_receipt(self):
         start = len(self.model.calls)
         tool_start = len(self.tools.audit)
