@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.app import create_app
 from backend.runtime.math_mcp import MathMcpClient
+from backend.runtime.session import SessionConflict
 from tests.agents.test_clever import card
 from tests.integration.test_mischief_runtime import MischiefModel
 
@@ -122,32 +123,57 @@ class ApplicationTests(TestCase):
         self.assertEqual(self.model.calls[start:], ["mischief", "mischief"])
         self.assertEqual(len(data["result"]["tool_result_ids"]), 3)
         self.assertNotIn("peer_review", data["snapshot"]["state"]["completed_subgoals"])
+        self.assertNotIn("delivered", data["snapshot"]["state"]["completed_subgoals"])
 
     def test_t2_evidence_api_preserves_same_card_and_all_real_mcp_invocations(self):
         created = self.create()
         path = f"/sessions/{created['session_id']}"
         start = len(self.tools.audit)
+        calls_start = len(self.model.calls)
         self.assertEqual(self.client.post(path + "/messages", json={
             "text": "周长为16的长方形面积一定相同吗？请举例并复核。"
         }).status_code, 200)
         challenge = self.client.post(path + "/step")
         self.assertEqual(challenge.status_code, 200)
         self.assertEqual(challenge.json()["state"]["completed_subgoals"], ["valid_pair"])
+        self.assertFalse(any(m.get("source") == "delivery" for m in challenge.json()["messages"]))
         review = self.client.post(path + "/step")
         self.assertEqual(review.status_code, 200)
         snapshot = review.json()
-        self.assertEqual(snapshot["state"]["completed_subgoals"], ["valid_pair", "peer_review"])
-        self.assertEqual(snapshot["control_decision"]["status"], "CONTINUE")
+        self.assertEqual(snapshot["state"]["completed_subgoals"], ["valid_pair", "peer_review", "delivered"])
+        self.assertEqual(snapshot["control_decision"]["status"], "COMPLETED")
+        stored = self.client.get(path)
+        self.assertEqual(stored.status_code, 200)
+        self.assertEqual(stored.json(), snapshot)
+        message, = [m for m in snapshot["messages"] if m.get("source") == "delivery"]
+        self.assertEqual(message["kind"], "counterexample_result")
+        self.assertEqual(message["version"], 1)
+        for expected in ("16", "15", "12"):
+            self.assertIn(expected, message["text"])
         result = self.client.get(path + "/evidence", params={"version": 1})
         self.assertEqual(result.status_code, 200)
         version, = result.json()["versions"]
         records = {item["id"]: item for item in version["records"]}
         card, = [row for row in records.values() if row["content"].get("goal_key") == "valid_pair"]
         peer, = [row for row in records.values() if row["content"].get("goal_key") == "peer_review"]
+        delivery, = [row for row in records.values() if row["content"].get("goal_key") == "delivered"]
+        self.assertEqual((message["target_id"], message["review_id"]), (card["id"], peer["id"]))
+        self.assertEqual(message["result_id"], card["source"]["id"])
+        self.assertEqual(delivery["status"], "VERIFIED")
+        self.assertEqual(delivery["version"], 1)
+        self.assertEqual(delivery["source"]["type"], "delivery")
+        self.assertEqual(delivery["source"]["id"], message["message_id"])
+        self.assertEqual(delivery["source"]["event_id"], message["message_id"])
+        self.assertEqual(delivery["content"], {"goal_key": "delivered", "kind": "counterexample_result", **{
+            field: message[field] for field in ("message_id", "target_id", "review_id", "result_id")
+        }})
         self.assertEqual(snapshot["last_schedule"]["target_id"], card["id"])
         self.assertEqual((card["status"], peer["status"]), ("VERIFIED", "VERIFIED"))
         card_proof, = [item for item in card["proofs"] if item["selected"]]
         review_proof, = [item for item in peer["proofs"] if item["selected"]]
+        delivery_proof, = [item for item in delivery["proofs"] if item["selected"]]
+        self.assertEqual(set(delivery_proof["dependency_ids"]), {card["id"], peer["id"]})
+        self.assertIn(delivery["id"], snapshot["control_decision"]["evidence_ids"])
         self.assertEqual(review_proof["independent_of"], card["id"])
         self.assertEqual(review_proof["dependency_ids"], [card["id"]])
         original = [records[record_id]["tool"] for record_id in card_proof["evidence_ids"]]
@@ -164,6 +190,59 @@ class ApplicationTests(TestCase):
         self.assertEqual({item["call_id"] for item in original + [checked]},
                          {call["call_id"] for call in self.tools.audit[start:]})
         self.assertEqual(len(self.tools.audit[start:]), 4)
+        trace = self.client.get(path + "/evidence", params={"evidence_id": delivery["id"]})
+        self.assertEqual(trace.status_code, 200)
+        chain, = trace.json()["versions"]
+        self.assertEqual(chain["root_ids"], [delivery["id"]])
+        self.assertEqual({row["tool"]["call_id"] for row in chain["records"] if row["tool"]},
+                         {item["call_id"] for item in original + [checked]})
+        repeated = self.client.post(path + "/step")
+        self.assertEqual(repeated.status_code, 200)
+        self.assertEqual(repeated.json(), snapshot)
+        self.assertEqual(self.model.calls[calls_start:], ["mischief", "mischief", "role_model"])
+        self.assertEqual(len(self.tools.audit[start:]), 4)
+
+    def test_t2_retries_failed_delivery_saves_without_reexecuting_roles(self):
+        created = self.create()
+        path = f"/sessions/{created['session_id']}"
+        calls_start, tools_start = len(self.model.calls), len(self.tools.audit)
+        self.assertEqual(self.client.post(path + "/messages", json={
+            "text": "周长为16的长方形面积一定相同吗？请举例并复核。"
+        }).status_code, 200)
+        self.assertEqual(self.client.post(path + "/step").status_code, 200)
+        store = self.app.state.service.store
+        original = store.save_pair
+        failed_writes = []
+
+        def fail_deliveries(session_id, snapshot, context, **expected):
+            message = next((m for m in snapshot.messages if m.get("source") == "delivery"), None)
+            if message is not None:
+                is_proof = "delivered" in snapshot.state.completed_subgoals
+                if (not is_proof and not failed_writes) or (is_proof and len(failed_writes) == 1):
+                    failed_writes.append((is_proof, message["message_id"]))
+                    raise SessionConflict("test delivery save failure")
+            return original(session_id, snapshot, context, **expected)
+
+        with patch.object(store, "save_pair", side_effect=fail_deliveries):
+            self.assertEqual(self.client.post(path + "/step").status_code, 409)
+            first = self.client.get(path).json()
+            self.assertEqual(first["state"]["completed_subgoals"], ["valid_pair", "peer_review"])
+            self.assertFalse(any(m.get("source") == "delivery" for m in first["messages"]))
+            self.assertEqual(self.client.post(path + "/step").status_code, 409)
+            second = self.client.get(path).json()
+            self.assertEqual(second["state"]["completed_subgoals"], ["valid_pair", "peer_review"])
+            pending, = [m for m in second["messages"] if m.get("source") == "delivery"]
+            self.assertEqual(second["control_decision"]["status"], "CONTINUE")
+            evidence = self.client.get(path + "/evidence").json()["versions"][0]
+            self.assertFalse(any(r["content"].get("goal_key") == "delivered" for r in evidence["records"]))
+
+        self.assertEqual(failed_writes, [(False, pending["message_id"]), (True, pending["message_id"])])
+        retry = self.client.post(path + "/step")
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(retry.json()["control_decision"]["status"], "COMPLETED")
+        self.assertEqual([m for m in retry.json()["messages"] if m.get("source") == "delivery"], [pending])
+        self.assertEqual(self.model.calls[calls_start:], ["mischief", "mischief", "role_model"])
+        self.assertEqual(len(self.tools.audit[tools_start:]), 4)
 
     def test_independent_verifier_uses_student_claim_and_real_receipt(self):
         start = len(self.model.calls)

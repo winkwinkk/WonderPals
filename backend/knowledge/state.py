@@ -4,7 +4,7 @@ from collections.abc import Callable
 from copy import deepcopy
 
 from backend.shared.decisions import ScheduleDecision
-from backend.shared.runtime import AgentRequest, AgentResult, DialogueEvent, ToolResult
+from backend.shared.runtime import AgentRequest, AgentResult, DialogueEvent, SessionSnapshot, ToolResult
 from backend.shared.state import Claim, DialogueState, Evidence, Issue
 
 from .counterexamples import add_proof, challenge, review, start_question
@@ -439,6 +439,88 @@ def plan_update(state: DialogueState, event: DialogueEvent, context: EvidenceCon
     ctx.revision += 1
     return UpdatePlan(ctx.scope, context.revision, event.event_id, disposition, updated, ctx,
                       (note,) if note else (), reports)
+
+
+def prepare_counterexample_publication(state: DialogueState, context: EvidenceContext) -> dict | None:
+    """Render the student-facing result using one current card and its independent review."""
+    if (state.task_id != context.scope[1] or state.version != context.version or state.progress.stopped
+            or state.goal != "counterexample" or state.constraints.get("require_review") is not True
+            or context.judgments is None or any(issue.blocking for issue in state.issues)):
+        return None
+    current = context.judgments.records
+    receipts = {entry.evidence_id: entry for entry in context.receipts.values()
+                if entry.capture.mode == "mcp_stdio" and entry.capture.scope == context.scope
+                and entry.capture.version == state.version}
+    for peer in sorted(current.values(), key=lambda node: node.id):
+        if (_goal(peer) != "peer_review" or peer.status != "VERIFIED" or peer.version != state.version
+                or peer.source_type != "role_model" or len(peer.dependency_ids) != 1
+                or len(peer.evidence_ids) != 1):
+            continue
+        card = current.get(peer.dependency_ids[0])
+        live = context.judgments.arguments.get(peer.id)
+        proof = context.graph.justifications.get(min(live.support)) if live and live.support else None
+        if (card is None or _goal(card) != "valid_pair" or card.status != "VERIFIED"
+                or card.version != state.version or card.source_type not in {"mischief", "clever"}
+                or peer.content.get("target_id") != card.id or proof is None or proof.independent_of != card.id
+                or context.aliases.get(card.source_id) != card.id or card.source_id not in context.results):
+            continue
+        card_tools = [receipts.get(key) for key in card.evidence_ids]
+        review_tool = receipts.get(peer.evidence_ids[0])
+        if len(card_tools) != 3 or any(entry is None for entry in card_tools) or review_tool is None:
+            continue
+        checks = [entry for entry in card_tools
+                  if entry.receipt.tool_name == "verify_same_perimeter_counterexample"]
+        if (len(checks) != 1 or review_tool.receipt.tool_name != checks[0].receipt.tool_name
+                or review_tool.capture.call_id in {entry.capture.call_id for entry in card_tools}
+                or review_tool.capture.request_id in {entry.capture.request_id for entry in card_tools}
+                or review_tool.receipt.arguments != checks[0].receipt.arguments
+                or review_tool.receipt.result != checks[0].receipt.result):
+            continue
+        result = checks[0].receipt.result
+        if result["is_counterexample"] is not True:
+            continue
+        first, second = result["first"], result["second"]
+        return {
+            "source": "delivery", "kind": "counterexample_result", "version": state.version,
+            "message_id": record_id(context.scope, "publication", state.version, card.id, peer.id),
+            "target_id": card.id, "review_id": peer.id, "result_id": card.source_id,
+            "text": (
+                f"{first['length']}×{first['width']} 和 {second['length']}×{second['width']} "
+                f"的长方形周长都是 {result['target_perimeter']}，面积分别是 {first['area']} 和 {second['area']}。"
+                "好榜样已独立核验，所以周长相同的长方形面积不一定相同。"
+            ),
+        }
+    return None
+
+
+def plan_published_counterexample(snapshot: SessionSnapshot, context: EvidenceContext,
+                                  message_id: str) -> UpdatePlan:
+    """Reduce a publication from a snapshot freshly read from the trusted session store."""
+    state = snapshot.state
+    expected = prepare_counterexample_publication(state, context)
+    saved = [message for message in snapshot.messages if message.get("message_id") == message_id]
+    if (context.scope != (snapshot.run_id, state.task_id) or expected is None
+            or expected["message_id"] != message_id or len(saved) != 1
+            or canonical_json(saved[0]) != canonical_json(expected)):
+        return _unchanged(state, context, message_id, "invalid", "Missing or stale verified publication")
+    fingerprint = canonical_json(expected)
+    previous = context.processed.get(message_id)
+    if previous is not None:
+        return _unchanged(state, context, message_id,
+                          "duplicate" if previous[0] == fingerprint else "integrity_conflict")
+    ctx, updated = copy_for_update(context, state)
+    if ctx.use_changeset:
+        ctx.graph.begin_changes()
+    delivery_id = record_id(ctx.scope, "delivery", state.version, message_id)
+    content = {key: expected[key] for key in ("kind", "message_id", "target_id", "review_id", "result_id")}
+    ctx.graph.add(Evidence(id=delivery_id, version=state.version, source_type="delivery", source_id=message_id,
+                           content={**content, "goal_key": "delivered"}, status="PENDING",
+                           reason="Awaiting card proof", dependency_ids=[], evidence_ids=[]))
+    add_proof(ctx, delivery_id, "support", dependencies=(expected["target_id"], expected["review_id"]))
+    reports = _refresh(updated, ctx, state, context)
+    ctx.processed[message_id] = (fingerprint, "accepted")
+    ctx.revision += 1
+    return UpdatePlan(ctx.scope, context.revision, message_id, "accepted", updated, ctx, maintenance=reports)
 
 
 def plan_fixture_delivery(state: DialogueState, context: EvidenceContext, delivery_id: str,

@@ -12,6 +12,7 @@ from backend.shared.runtime import SessionSnapshot, ToolResult
 from backend.shared.state import Claim
 
 from .evidence import Capture, CaptureMode, EvidenceContext, LiveArguments, Record, RevisionAudit, TrustedReceipt, record_id
+from .math_claims import canonical_json
 
 Status = Literal["PENDING", "VERIFIED", "REJECTED", "CONFLICT", "INVALIDATED"]
 
@@ -129,7 +130,7 @@ _TOOLS = {
 _LABELS = {
     "kind": {"decimal_compare", "decimal_equivalent", "decimal_operands", "condition", "rule", "width", "area",
              "rectangle_metrics", "rectangle_from_perimeter", "same_perimeter_counterexample",
-             "same_perimeter_implies_same_area"},
+             "same_perimeter_implies_same_area", "counterexample_result"},
     "rule": {"trailing_zeros", "numeric_equivalence", "not_equivalent"},
     "op": {"lt", "eq", "gt"},
     "key": {"length", "width", "perimeter", "area"},
@@ -240,6 +241,18 @@ def _source(view: EvidenceReadView, record: Record, receipt_index: dict[str, Tru
         return EvidenceSource(type=record.source_type, id=record.source_id, event_id=record.source_id,
                               event_type="USER_CONSTRAINT_CHANGED" if record.source_id in revisions
                               else "USER_INPUT"), None
+    if (record.source_type == "delivery" and isinstance(record.content, dict)
+            and record.content.get("kind") == "counterexample_result"):
+        message_id = record.source_id
+        saved = [message for message in view.snapshot.messages if message.get("message_id") == message_id]
+        if (len(saved) != 1 or saved[0].get("source") != "delivery"
+                or type(saved[0].get("version")) is not int or saved[0]["version"] != record.version
+                or any(saved[0].get(key) != record.content.get(key)
+                       for key in ("kind", "message_id", "target_id", "review_id", "result_id"))
+                or context.processed.get(message_id) != (canonical_json(saved[0]), "accepted")
+                or record.id != record_id(context.scope, "delivery", record.version, message_id)):
+            raise EvidenceUnavailable("Delivery is not backed by a committed message")
+        return EvidenceSource(type="delivery", id=message_id, event_id=message_id), None
     return source, None
 
 
@@ -318,6 +331,9 @@ def _trace(view: EvidenceReadView, records: dict[str, Record], roots: list[str],
                 ref = node.content.get(field)
                 if isinstance(ref, str) and (ref in records or ref in view.context.condition_history):
                     content[field] = ref
+            if source.type == "delivery" and source.event_id is not None:
+                for field in ("message_id", "review_id", "result_id"):
+                    content[field] = node.content[field]
         output.append(EvidenceRecord(id=key, kind="claim" if isinstance(node, Claim) else "evidence",
             version=node.version, status=node.status, current_status=current_status,
             reason=node.reason if node.reason in _REASONS else node.status, invalidation_reason=invalidation,

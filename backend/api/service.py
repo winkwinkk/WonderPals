@@ -3,7 +3,9 @@ from threading import RLock
 from uuid import uuid4
 
 from backend.knowledge.evidence_query import EvidenceReadView
-from backend.knowledge.state import EvidenceStateUpdater
+from backend.knowledge.state import (
+    EvidenceStateUpdater, plan_published_counterexample, prepare_counterexample_publication,
+)
 from backend.orchestration.engine import Engine
 from backend.orchestration.termination import evaluate
 from backend.runtime.evidence_session import EvidenceSessionStore, EvidenceSessionAdapter
@@ -75,9 +77,39 @@ class ApplicationService:
     def step(self, run_id):
         with self._lock:
             engine = self._engines[run_id]
-            if self.sessions.load(run_id).control_decision.status == "CONTINUE":
+            snapshot = self.sessions.load(run_id)
+            completed = self._publish_counterexample(snapshot)
+            if completed is not None:
+                return completed
+            if snapshot.control_decision.status == "CONTINUE":
                 self.check_ready()
-        return engine.step(run_id)
+        engine.step(run_id)
+        with self._lock:
+            snapshot = self.sessions.load(run_id)
+            return self._publish_counterexample(snapshot) or snapshot
+
+    def _publish_counterexample(self, snapshot):
+        """Save the final message before committing the evidence that acknowledges it."""
+        if snapshot.control_decision.status not in {"CONTINUE", "PAUSED"}:
+            return None
+        scope = (snapshot.run_id, snapshot.state.task_id)
+        context = self.sessions.load_context(scope)
+        message = prepare_counterexample_publication(snapshot.state, context)
+        if message is None:
+            return None
+        message_id = message["message_id"]
+        if not any(item.get("message_id") == message_id for item in snapshot.messages):
+            snapshot.messages.append(message)
+            self.sessions.save(snapshot)
+
+        committed = self.sessions.load(snapshot.run_id)
+        context = self.sessions.load_context(scope)
+        plan = plan_published_counterexample(committed, context, message_id)
+        self.sessions.stage(plan)
+        committed.state = plan.next_state
+        committed.control_decision = evaluate(committed.state)
+        self.sessions.save(committed)
+        return committed
 
     def run_agent(self, agent_id, body):
         action = body.action or {"clever": "EXPLAIN", "mischief": "CHALLENGE", "role_model": "VERIFY"}[agent_id]
