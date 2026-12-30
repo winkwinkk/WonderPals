@@ -3,6 +3,7 @@ import unittest
 from dataclasses import replace
 
 from backend.agents.role_model.agent import build_prompts, parse_report, plan_tool_call
+from backend.agents.role_model.verify import VerifyReportError, prepare_verify
 from backend.knowledge.evidence import Capture, TrustedReceipt, record_id
 from backend.shared.runtime import AgentRequest, ToolResult
 
@@ -277,3 +278,116 @@ class RoleModelTests(unittest.TestCase):
                                        constraints=current, old_version=1, source="clever"))
         with self.assertRaisesRegex(ValueError, "differ from the current task"):
             plan_tool_call(request_for(old, goal="solve", goal_key="calculation", constraints=current))
+
+
+class VerifyTeachingReportTests(unittest.TestCase):
+    def setUp(self):
+        self.proposition = {**DECIMAL, "left": "0.58", "right": "0.6"}
+        self.request = request_for(self.proposition, status="PENDING")
+        self.receipt = trusted_receipt(self.request, {"comparison": -1})
+        self.teaching = {
+            "explanation": "把0.6写成0.60，比较十分位，0.58小于0.6。",
+            "self_check": "这两个数的十分位各是几？",
+        }
+        self.raw = json.dumps(self.teaching, ensure_ascii=False)
+
+    def context(self, receipt):
+        return prepare_verify(self.request, receipt, allow_mock=True)
+
+    def test_teaching_json_uses_the_trusted_math_and_receipt_fields(self):
+        for raw in (self.raw, f"```json\n{self.raw}\n```"):
+            with self.subTest(raw=raw):
+                outcome = self.context(self.receipt).finish({"final_response": raw})
+                report = outcome.report
+                self.assertEqual(outcome.disposition, "refuted")
+                self.assertIsNone(outcome.artifact)
+                self.assertEqual((report.action, report.target_id, report.version), ("VERIFY", "target", 2))
+                self.assertEqual(report.proposition.model_dump(), self.proposition)
+                self.assertEqual(report.verdict, "incorrect")
+                self.assertEqual(report.references, ["target"])
+                self.assertEqual(report.tool_result_ids, ["receipt"])
+                self.assertEqual([item.model_dump() for item in report.findings],
+                                 [{"tool_result_id": "receipt", "result": {"comparison": -1}}])
+                self.assertEqual((report.explanation, report.self_check),
+                                 (self.teaching["explanation"], self.teaching["self_check"]))
+                self.assertIsNone(report.error_step)
+                self.assertIsNone(report.error_reason)
+
+    def test_teaching_format_failures_leave_same_receipt_available(self):
+        context = self.context(self.receipt)
+        cases = [
+            ("{", "json_syntax"),
+            (f"前言\n```json\n{self.raw}\n```", "json_syntax"),
+            ('{"explanation":"旧字段",' + self.raw[1:], "json_fields"),
+            (json.dumps({"self_check": "请再想一想。"}), "teaching_schema"),
+            (json.dumps({**self.teaching, "tool_result_ids": ["forged"]}), "teaching_schema"),
+        ]
+        for raw, stage in cases:
+            with self.subTest(stage=stage, raw=raw):
+                with self.assertRaises(VerifyReportError) as caught:
+                    context.finish({"final_response": raw})
+                self.assertEqual(caught.exception.stage, stage)
+        outcome = context.finish({"final_response": self.raw})
+        self.assertEqual(outcome.report.tool_result_ids, ["receipt"])
+
+    def test_response_diagnostics_distinguish_missing_text_and_explicit_truncation(self):
+        context = self.context(self.receipt)
+        for response, stage in (
+            ({"reply": self.raw}, "response_envelope"),
+            ({"final_response": None}, "response_envelope"),
+            ({"final_response": " \n"}, "empty_response"),
+            ({"final_response": "{", "finish_reason": "completed"}, "json_syntax"),
+            ({"final_response": "{", "finish_reason": "length"}, "output_truncated"),
+        ):
+            with self.subTest(stage=stage):
+                with self.assertRaises(VerifyReportError) as caught:
+                    context.finish(response)
+                self.assertEqual(caught.exception.stage, stage)
+                self.assertTrue(caught.exception.retryable)
+
+    def test_json_grammar_diagnostic_keeps_only_safe_metadata(self):
+        response = {"final_response": '{"explanation":"这里有"PRIVATE"内容"}'}
+        with self.assertRaises(VerifyReportError) as caught:
+            self.context(self.receipt).finish(response)
+        error = caught.exception
+        self.assertEqual(error.stage, "json_syntax")
+        self.assertEqual(error.details["json_error"], "expected_comma")
+        self.assertEqual(error.details["mark"], "other")
+        self.assertNotIn("PRIVATE", str(error.details))
+
+    def test_teaching_cannot_reverse_the_verified_comparison(self):
+        for explanation in ("0.58 大于 0.6。", "0.58比0.6大。", "0.60 小于 0.580。"):
+            with self.subTest(explanation=explanation):
+                raw = json.dumps({**self.teaching, "explanation": explanation}, ensure_ascii=False)
+                with self.assertRaises(VerifyReportError) as caught:
+                    self.context(self.receipt).finish({"final_response": raw})
+                self.assertEqual(caught.exception.stage, "math_conflict")
+                self.assertFalse(caught.exception.retryable)
+
+    def test_rejects_untrusted_receipt_and_old_version(self):
+        with self.assertRaises(VerifyReportError) as caught:
+            prepare_verify(self.request, self.receipt)
+        self.assertEqual(caught.exception.stage, "receipt_mismatch")
+        for changes in ({"call_id": "forged"}, {"version": 1}, {"scope": ("run", "other-task")}):
+            receipt = replace(self.receipt, capture=replace(self.receipt.capture, **changes))
+            with self.subTest(changes=changes):
+                with self.assertRaises(VerifyReportError) as caught:
+                    self.context(receipt)
+                self.assertEqual(caught.exception.stage, "receipt_mismatch")
+
+    def test_tool_failure_does_not_fabricate_a_refutation(self):
+        failed = trusted_receipt(self.request, None, error="timeout")
+        outcome = self.context(failed).finish(None)
+        self.assertEqual((outcome.disposition, outcome.artifact), ("needs_evidence", None))
+        self.assertEqual(outcome.report.verdict, "needs_evidence")
+        self.assertFalse(outcome.report.findings)
+
+    def test_positive_proof_still_projects_the_existing_review_artifact(self):
+        request = request_for(CALCULATION, goal="solve", goal_key="calculation")
+        receipt = trusted_receipt(request, {"length": 6, "perimeter": 24, "width": 6, "area": 36})
+        context = prepare_verify(request, receipt, allow_mock=True)
+        outcome = context.finish({"final_response": '{"explanation":"用周长的一半减去长，得到宽。"}'})
+        self.assertEqual(outcome.disposition, "ready")
+        self.assertEqual(outcome.artifact.artifact_type, "review")
+        self.assertEqual(outcome.artifact.artifact, {"target_id": "target", "verdict": "confirmed"})
+        self.assertEqual(outcome.artifact.tool_result_ids, ("receipt",))

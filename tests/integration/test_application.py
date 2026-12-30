@@ -125,14 +125,31 @@ class ApplicationTests(TestCase):
 
     def test_independent_verifier_uses_student_claim_and_real_receipt(self):
         start = len(self.model.calls)
+        tool_start = len(self.tools.audit)
         response = self.client.post("/agents/role_model/run", json={
-            "text": "比较0.35和0.4的大小", "claim": "0.35>0.4"})
+            "text": "比较0.58和0.6的大小", "claim": "0.58>0.6"})
         self.assertEqual(response.status_code, 200, response.text)
         data = response.json()
         self.assertIsNone(data["result"]["error"], data)
         self.assertEqual(data["result"]["disposition"], "refuted")
         self.assertEqual(self.model.calls[start:], ["role_model"])
-        self.assertTrue(any(r["status"] == "REJECTED" for r in data["snapshot"]["state"]["claims"]))
+        call, = self.tools.audit[tool_start:]
+        report = data["result"]["report"]
+        finding, = report["findings"]
+        self.assertEqual(report["verdict"], "incorrect")
+        self.assertEqual(finding["result"], {"comparison": -1})
+        rejected, = [claim for claim in data["snapshot"]["state"]["claims"] if claim["status"] == "REJECTED"]
+        evidence = self.client.get(f"/sessions/{data['session_id']}/evidence", params={"claim_id": rejected["id"]})
+        self.assertEqual(evidence.status_code, 200, evidence.text)
+        version, = evidence.json()["versions"]
+        row, = [row for row in version["records"] if row["tool"]]
+        tool = row["tool"]
+        self.assertEqual(tool["mode"], "mcp_stdio")
+        self.assertEqual(tool["tool_result_id"], finding["tool_result_id"])
+        self.assertEqual(tool["call_id"], call["call_id"])
+        self.assertEqual(row["source"]["event_id"], call["event"]["event_id"])
+        self.assertEqual(tool["arguments"], {"left": "0.58", "right": "0.6"})
+        self.assertEqual(tool["result"], finding["result"])
 
     def test_validation_unknown_sessions_and_redacted_errors(self):
         for payload in ({"max_steps": 0}, {"policy": "bad"}, {"dynamic_strategy": "S3"},

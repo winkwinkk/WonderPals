@@ -242,6 +242,21 @@ def _select_receipt(report: VerificationReport, request: AgentRequest, target: _
     entry = by_id.get(ids[0])
     if entry is None:
         raise ValueError("Referenced receipt was not registered by the runtime")
+    receipt = _check_receipt(entry, request, target, allow_mock=allow_mock)
+    if receipt.error is not None:
+        raise ValueError("Tool invocation failed")
+    if not isinstance(receipt.result, dict):
+        raise ValueError("Tool invocation has no structured result")
+    if canonical_json(report.findings[0].result) != canonical_json(receipt.result):
+        raise ValueError("The mathematical finding differs from the registered result")
+    return receipt
+
+
+def _check_receipt(entry: TrustedReceipt, request: AgentRequest, target: _Target,
+                   *, allow_mock: bool = False) -> ToolResult:
+    """Validate provenance and planned inputs before looking at a tool's outcome."""
+    if not isinstance(entry, TrustedReceipt):
+        raise ValueError("A receipt must be registered by the runtime")
     receipt, capture = entry.receipt, entry.capture
     if (capture.scope != (request.run_id, request.task_id) or capture.version != request.version
             or capture.request_id != request.request_id or receipt.request_id != request.request_id
@@ -249,10 +264,6 @@ def _select_receipt(report: VerificationReport, request: AgentRequest, target: _
             or entry.evidence_id != record_id(capture.scope, "receipt", capture.version, capture.call_id)
             or (capture.mode != "mcp_stdio" and not (allow_mock and capture.mode == "mock"))):
         raise ValueError("Receipt is not a scoped MCP invocation")
-    if receipt.error is not None:
-        raise ValueError("Tool invocation failed")
-    if not isinstance(receipt.result, dict):
-        raise ValueError("Tool invocation has no structured result")
     prior_calls, prior_events = _original_tool_ids(target, request.request_id)
     if capture.call_id in prior_calls or capture.event_id in prior_events:
         raise ValueError("The report reuses an original tool invocation")
@@ -260,8 +271,6 @@ def _select_receipt(report: VerificationReport, request: AgentRequest, target: _
     if (receipt.tool_name != plan.name or capture.unit != plan.unit
             or canonical_json(receipt.arguments) != canonical_json(plan.arguments)):
         raise ValueError("Receipt tool, arguments or unit differ from the planned call")
-    if canonical_json(report.findings[0].result) != canonical_json(receipt.result):
-        raise ValueError("The mathematical finding differs from the registered result")
     return receipt
 
 

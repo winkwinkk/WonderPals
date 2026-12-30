@@ -4,7 +4,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 from uuid import uuid4
+
+from mcp.types import CallToolResult, TextContent
 
 from backend.knowledge.state import EvidenceStateUpdater, plan_fixture_delivery
 from backend.orchestration.engine import Engine
@@ -25,9 +28,11 @@ def incoming(text, version=1, kind="USER_INPUT", source="student"):
 
 class ScriptedModel:
     """Known synthetic outputs, not an assertion of actual model quality."""
-    def __init__(self, *, role_wait=False, omit_business=False, unknown_tool=False):
+    def __init__(self, *, omit_business=False, unknown_tool=False, verify_replies=()):
         self.calls = []
-        self.role_wait, self.omit_business, self.unknown_tool = role_wait, omit_business, unknown_tool
+        self.omit_business, self.unknown_tool = omit_business, unknown_tool
+        self.verify_inputs = []
+        self.verify_replies = iter(verify_replies)
 
     def run(self, system, user, *, agent_id):
         self.calls.append(agent_id)
@@ -44,6 +49,12 @@ class ScriptedModel:
                 "references": [], "pending_checks": [], "collaboration_request": None,
                 "business": None if self.omit_business else business,
                 "tool_result_ids": [] if self.omit_business else ["invented" if self.unknown_tool else receipt["tool_result_id"]]}
+        elif data["action"] == "VERIFY":
+            self.verify_inputs.append(data)
+            return next(self.verify_replies, {
+                "final_response": json.dumps({"explanation": "按同一条件独立检查。"}),
+                "events": [], "session_id": "scripted-model",
+            })
         else:
             receipt = data["runtime_receipts"][0]
             claim = data["proposition"]
@@ -54,13 +65,12 @@ class ScriptedModel:
             else:
                 fixed = {**claim, **receipt["result"]}
             verdict = "correct" if claim == fixed else "incorrect"
-            waiting = self.role_wait
             output = {"action": data["action"], "version": data["version"], "target_id": data["target_id"],
-                "proposition": claim, "verdict": "needs_evidence" if waiting else verdict,
-                "findings": [] if waiting else [{"tool_result_id": receipt["tool_result_id"], "result": receipt["result"]}],
-                "tool_result_ids": [] if waiting else [receipt["tool_result_id"]],
+                "proposition": claim, "verdict": verdict,
+                "findings": [{"tool_result_id": receipt["tool_result_id"], "result": receipt["result"]}],
+                "tool_result_ids": [receipt["tool_result_id"]],
                 "references": [data["target_id"]], "explanation": "按同一条件独立检查。",
-                "corrected_proposition": fixed if not waiting and data["action"] in {"CORRECT", "REVISE"} else None}
+                "corrected_proposition": fixed}
         return {"final_response": json.dumps(output, ensure_ascii=False), "events": [], "session_id": "scripted-model"}
 
 
@@ -81,6 +91,11 @@ def harness(model=None, checkpoint=None, *, fixtures=False):
         updater = EvidenceStateUpdater(sessions.load_context, sessions.stage, tools.capture)
         engine = Engine(updater, runtime, sessions, checkpoint=checkpoint)
         yield engine, store, sessions, runtime, model, tools
+
+
+def verify_log(runtime):
+    lines = runtime.logger.path.read_text(encoding="utf-8").splitlines()
+    return next(event for line in lines if (event := json.loads(line))["source"] == "runtime.dsh")
 
 
 class RuntimeBridgeTests(TestCase):
@@ -260,29 +275,88 @@ class RuntimeBridgeTests(TestCase):
             self.assertEqual(len(ctx.results), 1)
             self.assertEqual(len(ctx.receipts), 2)
 
-    def test_normal_report_outcomes_pause_or_follow_new_work_without_failure(self):
-        for mode in ("needs_evidence", "report_only"):
-            with self.subTest(mode=mode), harness(ScriptedModel(role_wait=mode == "needs_evidence")) as (engine, store, sessions, runtime, model, tools):
-                text = "长方形长6，周长20，求面积。" if mode == "needs_evidence" else "比较0.35和0.4的大小。"
-                engine.submit_event("run1", incoming(text))
-                if mode == "needs_evidence":
-                    engine.step("run1")
-                else:
-                    engine.submit_event("run1", incoming("0.35<0.4。", source="experiment"))
-                paused = engine.step("run1")
-                self.assertEqual(paused.control_decision.status, "PAUSED" if mode == "needs_evidence" else "CONTINUE")
-                self.assertEqual(paused.state.progress.stagnant_steps, 0)
-                self.assertEqual(paused.messages[-1]["disposition"], mode)
-                count = len(tools.audit)
-                if mode == "needs_evidence":
-                    self.assertEqual(engine.step("run1"), paused)
-                    self.assertEqual(len(tools.audit), count)
-                else:
-                    explained = engine.step("run1")
-                    self.assertEqual(explained.last_schedule.action, "EXPLAIN")
-                    self.assertEqual(model.calls, ["role_model", "clever"])
-                _, ctx, _ = store.read_pair("session1")
-                self.assertEqual(len(ctx.reports), 1)
+    def test_verify_report_only_can_be_followed_by_clever_explanation(self):
+        with harness() as (engine, store, _, _, model, _):
+            engine.submit_event("run1", incoming("比较0.35和0.4的大小。"))
+            engine.submit_event("run1", incoming("0.35<0.4。", source="experiment"))
+            reviewed = engine.step("run1")
+            self.assertEqual(reviewed.control_decision.status, "CONTINUE")
+            self.assertEqual(reviewed.state.progress.stagnant_steps, 0)
+            self.assertEqual(reviewed.messages[-1]["disposition"], "report_only")
+            explained = engine.step("run1")
+            self.assertEqual(explained.last_schedule.action, "EXPLAIN")
+            self.assertEqual(model.calls, ["role_model", "clever"])
+            self.assertEqual(len(store.read_pair("session1")[1].reports), 1)
+
+    def test_verify_tool_error_asks_for_evidence_without_model_request(self):
+        with harness() as (engine, store, _, runtime, model, tools):
+            engine.submit_event("run1", incoming("比较0.58和0.6的大小。"))
+            engine.submit_event("run1", incoming("0.58>0.6。", source="experiment"))
+            # Inject a tool failure at the SDK response boundary without replacing the request or capture.
+            error = CallToolResult(isError=True, content=[TextContent(type="text", text="Forced MCP tool error")])
+            with patch.object(tools._session, "call_tool", return_value=error):
+                waiting = engine.step("run1")
+            self.assertEqual(waiting.last_schedule.action, "VERIFY")
+            self.assertEqual(waiting.messages[-1]["disposition"], "needs_evidence")
+            self.assertEqual(waiting.state.progress.stagnant_steps, 0)
+            self.assertEqual(model.calls, [])
+            self.assertEqual(len(tools.audit), 1)
+            self.assertTrue(tools.audit[0]["raw_response"]["isError"])
+            self.assertNotIn("REJECTED", [claim.status for claim in waiting.state.claims])
+            self.assertEqual(store.read_pair("session1")[1].receipts, {})
+            self.assertEqual(verify_log(runtime)["payload"]["verify_diagnostics"][0]["stage"], "needs_evidence")
+
+    def test_verify_retries_teaching_format_using_the_same_real_mcp_call(self):
+        private_text = "private-model-payload"
+        model = ScriptedModel(verify_replies=(
+            {"final_response": "说明如下 " + private_text, "events": []},
+            {"final_response": '```json\n{"explanation":"比较十分位上的数字。"}\n```', "events": []},
+        ))
+        with harness(model) as (engine, store, _, runtime, _, tools):
+            engine.submit_event("run1", incoming("比较0.58和0.6的大小。"))
+            engine.submit_event("run1", incoming("0.58>0.6。", source="experiment"))
+            verified = engine.step("run1")
+            self.assertEqual(verified.last_schedule.action, "VERIFY")
+            self.assertEqual(verified.messages[-1]["disposition"], "refuted")
+            self.assertEqual(model.calls, ["role_model", "role_model"])
+            first, retry = model.verify_inputs
+            self.assertEqual(first["findings"], retry["findings"])
+            self.assertEqual((first["verdict"], retry["verdict"]), ("incorrect", "incorrect"))
+            self.assertEqual(len(tools.audit), 1)
+            trusted, = store.read_pair("session1")[1].receipts.values()
+            finding, = first["findings"]
+            self.assertEqual(finding, {"tool_result_id": trusted.receipt.tool_result_id, "result": {"comparison": -1}})
+            self.assertEqual(tools.audit[0]["call_id"], trusted.capture.call_id)
+            self.assertEqual(tools.audit[0]["event"]["event_id"], trusted.capture.event_id)
+            entry = verify_log(runtime)
+            self.assertEqual(entry["type"], "AGENT_REPORT")
+            diagnostics = entry["payload"]["verify_diagnostics"]
+            self.assertEqual([(item["attempt"], item["stage"]) for item in diagnostics],
+                             [(1, "json_syntax"), (2, "accepted")])
+            self.assertTrue(diagnostics[-1]["markdown_fence"])
+            self.assertNotIn(private_text, str(entry))
+
+    def test_verify_exhaustion_logs_stages_and_keeps_real_math_without_a_report(self):
+        model = ScriptedModel(verify_replies=(
+            {"events": []},
+            {"final_response": '{"self_check":"请思考。"}', "events": []},
+        ))
+        with harness(model) as (engine, store, _, runtime, _, tools):
+            engine.submit_event("run1", incoming("比较0.58和0.6的大小。"))
+            engine.submit_event("run1", incoming("0.58>0.6。", source="experiment"))
+            failed = engine.step("run1")
+            self.assertEqual(model.calls, ["role_model", "role_model"])
+            self.assertEqual(len(tools.audit), 1)
+            self.assertIn("REJECTED", [claim.status for claim in failed.state.claims])
+            ctx = store.read_pair("session1")[1]
+            self.assertEqual(len(ctx.receipts), 1)
+            self.assertEqual((ctx.reports, ctx.results), ({}, {}))
+            entry = verify_log(runtime)
+            self.assertEqual(entry["type"], "AGENT_ERROR")
+            self.assertIsNone(entry["payload"]["report"])
+            diagnostics = entry["payload"]["verify_diagnostics"]
+            self.assertEqual([(item["attempt"], item["stage"]) for item in diagnostics],
+                             [(1, "response_envelope"), (2, "teaching_schema")])
 
     def test_text_is_not_guessed_into_math_and_unknown_receipts_fail(self):
         for model, expected in ((ScriptedModel(omit_business=True), "report_only"),
