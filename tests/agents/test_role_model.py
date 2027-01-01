@@ -364,6 +364,69 @@ class VerifyTeachingReportTests(unittest.TestCase):
                 self.assertEqual(caught.exception.stage, "math_conflict")
                 self.assertFalse(caught.exception.retryable)
 
+    def test_teaching_can_quote_and_explicitly_refute_a_false_comparison(self):
+        request = request_for(DECIMAL, status="PENDING")
+        receipt = trusted_receipt(request, {"comparison": -1})
+        context = prepare_verify(request, receipt, allow_mock=True)
+        for explanation in (
+            "3小于4，所以0.35小于0.4。题目说0.35大于0.4是不对的哦。",
+            "“0.40 < 0.350”的说法并不成立。",
+            "0.35比0.40大，是错误的。应先比较十分位。",
+            "不能说0.35大于0.4，正确的是0.35小于0.4。",
+            "0.35大于0.4吗？当然不是。",
+            "0.35小于0.4吗？是的，先比较十分位。",
+            "“0.35不小于0.4”吗？答案是否定的。",
+        ):
+            with self.subTest(explanation=explanation):
+                raw = json.dumps({"explanation": explanation}, ensure_ascii=False)
+                result = context.finish({"final_response": raw})
+                self.assertEqual(result.disposition, "refuted")
+                self.assertEqual(result.report.verdict, "incorrect")
+                self.assertEqual(result.report.tool_result_ids, [receipt.receipt.tool_result_id])
+
+    def test_teaching_denial_only_applies_to_its_own_comparison(self):
+        request = request_for(DECIMAL, status="PENDING")
+        receipt = trusted_receipt(request, {"comparison": -1})
+        context = prepare_verify(request, receipt, allow_mock=True)
+        for explanation in (
+            "“0.35小于0.4”是不对的。",
+            "0.35大于0.4。另一个说法才不对。",
+            "0.35大于0.4是不对的。但我认为0.35比0.4大。",
+            "0.35大于0.4是错的可能性很小。",
+            "不能说0.35小于0.4。",
+            "不能说0.35大于0.4，但0.35大于0.4。",
+            "0.35大于0.4吗？当然是。",
+            "0.35小于0.4吗？当然不是。",
+            "0.35大于0.4吗？当然不是。其实0.35大于0.4。",
+        ):
+            with self.subTest(explanation=explanation):
+                raw = json.dumps({"explanation": explanation}, ensure_ascii=False)
+                with self.assertRaises(VerifyReportError) as caught:
+                    context.finish({"final_response": raw})
+                self.assertEqual(caught.exception.stage, "math_conflict")
+
+    def test_negated_comparison_operators_include_or_exclude_equality(self):
+        for proposition, comparison, explanation, valid in (
+            (DECIMAL, -1, "0.35不小于0.4。", False),
+            (DECIMAL, -1, "0.35不大于0.4。", True),
+            (DECIMAL, -1, "0.40不大于0.350。", False),
+            (DECIMAL, -1, "0.35不等于0.4。", True),
+            ({**DECIMAL, "left": "0.4"}, 0, "0.4不小于0.40。", True),
+            ({**DECIMAL, "left": "0.4"}, 0, "0.4不大于0.40。", True),
+            ({**DECIMAL, "left": "0.4"}, 0, "0.4不等于0.40。", False),
+        ):
+            with self.subTest(explanation=explanation):
+                request = request_for(proposition, status="PENDING")
+                receipt = trusted_receipt(request, {"comparison": comparison})
+                context = prepare_verify(request, receipt, allow_mock=True)
+                raw = {"final_response": json.dumps({"explanation": explanation}, ensure_ascii=False)}
+                if valid:
+                    self.assertEqual(context.finish(raw).report.tool_result_ids, [receipt.receipt.tool_result_id])
+                else:
+                    with self.assertRaises(VerifyReportError) as caught:
+                        context.finish(raw)
+                    self.assertEqual(caught.exception.stage, "math_conflict")
+
     def test_rejects_untrusted_receipt_and_old_version(self):
         with self.assertRaises(VerifyReportError) as caught:
             prepare_verify(self.request, self.receipt)

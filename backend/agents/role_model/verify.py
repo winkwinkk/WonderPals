@@ -39,11 +39,27 @@ RETRY_TEACHING_FORMAT = """上次回复未通过格式校验。请只输出一�
 _FENCE = re.compile(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", re.IGNORECASE | re.DOTALL)
 _DECIMAL_RELATION = re.compile(
     r"(?<![0-9.+−-])([0-9]+(?:\.[0-9]+)?)[ \t]*"
-    r"([<>＜＞=＝]|大于|小于|等于)[ \t]*([0-9]+(?:\.[0-9]+)?)(?![0-9]|\.[0-9])"
+    r"([<>＜＞=＝]|不?(?:大于|小于|等于))[ \t]*([0-9]+(?:\.[0-9]+)?)(?![0-9]|\.[0-9])"
 )
 _DECIMAL_VERBAL_COMPARISON = re.compile(
     r"(?<![0-9.+−-])([0-9]+(?:\.[0-9]+)?)[ \t]*比[ \t]*"
     r"([0-9]+(?:\.[0-9]+)?)[ \t]*(?:更|要)?[ \t]*(大|小)(?!数|于)"
+)
+_EXPLICIT_DENIAL = re.compile(
+    r"[ \t]*[”」』\"’')）]?[ \t]*[,，]?[ \t]*"
+    r"(?:(?:的|这个|这种|这一)?(?:说法|判断|结论)[ \t]*)?"
+    r"(?:是|并)?(?:不正确|不成立|不对|错误|错)(?:的)?[哦呀啊呢]?"
+    r"(?=[ \t]*(?:[。.!?！？;；,，\r\n]|$))"
+)
+_DENIAL_BEFORE_RELATION = re.compile(
+    r"(?:^|[。.!！?？,，;；:：\r\n])[ \t]*(?:所以|因此)?[ \t]*"
+    r"(?:不能说|不能认为|并非|并不是|不是)[ \t]*[“「『\"‘'(（]?[ \t]*\Z"
+)
+_ANSWERED_RELATION_QUESTION = re.compile(
+    r"[ \t]*[”」』\"’']?[ \t]*(?:吗|么)?[ \t]*[？?][”」』\"’']?"
+    r"\s*(?:答案是[ \t]*)?(?:当然|确实)?[ \t]*"
+    r"(?:(?P<yes>是的|是|对|没错|正确|成立|肯定的)|不是|不对|不成立|否定的|不)"
+    r"(?=[ \t]*(?:[。.!?！？;；,，\r\n]|$))"
 )
 _RELATION = {">": 1, "＞": 1, "大于": 1, "<": -1, "＜": -1, "小于": -1,
              "=": 0, "＝": 0, "等于": 0, "大": 1, "小": -1}
@@ -117,19 +133,36 @@ def _teaching(response: object) -> VerificationTeaching:
         raise VerifyReportError("teaching_schema", error_count=exc.error_count()) from None
 
 
+def _asserted_relation(explanation: str, start: int, end: int) -> bool:
+    """Find an explicit local denial or use the immediate answer to a question."""
+    answer = _ANSWERED_RELATION_QUESTION.match(explanation, end)
+    if answer:
+        asserted_as_true = answer["yes"] is not None
+    else:
+        asserted_as_true = _EXPLICIT_DENIAL.match(explanation, end) is None
+    if _DENIAL_BEFORE_RELATION.search(explanation[:start]):
+        return not asserted_as_true
+    return asserted_as_true
+
+
 def _check_explanation(explanation: str, proposition: DecimalComparison, comparison: int) -> None:
-    """Catch explicit contradictions for the same operands, including reversed order."""
-    relations = _DECIMAL_RELATION.findall(explanation)
-    relations.extend((left, operator, right)
-                     for left, right, operator in _DECIMAL_VERBAL_COMPARISON.findall(explanation))
-    for left, operator, right in relations:
+    """Check explicit assertions and denials of the verified decimal relation."""
+    relations = [(match[1], match[2], match[3], match.start(), match.end())
+                 for match in _DECIMAL_RELATION.finditer(explanation)]
+    relations.extend((match[1], match[3], match[2], match.start(), match.end())
+                     for match in _DECIMAL_VERBAL_COMPARISON.finditer(explanation))
+    for left, operator, right, start, end in relations:
         if equivalent_decimal(left, proposition.left) and equivalent_decimal(right, proposition.right):
             expected = comparison
         elif equivalent_decimal(left, proposition.right) and equivalent_decimal(right, proposition.left):
             expected = -comparison
         else:
             continue
-        if _RELATION[operator] != expected:
+        asserted_as_true = _asserted_relation(explanation, start, end)
+        relation_holds = _RELATION[operator.removeprefix("不")] == expected
+        if operator.startswith("不"):
+            relation_holds = not relation_holds
+        if relation_holds != asserted_as_true:
             raise VerifyReportError("math_conflict")
 
 
