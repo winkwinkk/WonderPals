@@ -130,7 +130,7 @@ _TOOLS = {
 _LABELS = {
     "kind": {"decimal_compare", "decimal_equivalent", "decimal_operands", "condition", "rule", "width", "area",
              "rectangle_metrics", "rectangle_from_perimeter", "same_perimeter_counterexample",
-             "same_perimeter_implies_same_area", "counterexample_result"},
+             "same_perimeter_implies_same_area", "counterexample_result", "calculation_result"},
     "rule": {"trailing_zeros", "numeric_equivalence", "not_equivalent"},
     "op": {"lt", "eq", "gt"},
     "key": {"length", "width", "perimeter", "area"},
@@ -143,7 +143,7 @@ _REASONS = {
     "Supported by matching evidence", "A necessary premise is unavailable", "Current task premise",
     "Awaiting a counterexample", "Awaiting matching tool evidence", "Current decimal operands",
     "Awaiting comparison evidence", "Awaiting a scoped comparison receipt", "Applicable task premise",
-    "Applicable integer rectangle rule", "Validated tool receipt", "Awaiting card proof",
+    "Applicable integer rectangle rule", "Validated tool receipt", "Awaiting card proof", "Awaiting calculation proof",
 }
 
 
@@ -242,7 +242,7 @@ def _source(view: EvidenceReadView, record: Record, receipt_index: dict[str, Tru
                               event_type="USER_CONSTRAINT_CHANGED" if record.source_id in revisions
                               else "USER_INPUT"), None
     if (record.source_type == "delivery" and isinstance(record.content, dict)
-            and record.content.get("kind") == "counterexample_result"):
+            and record.content.get("kind") in {"counterexample_result", "calculation_result"}):
         message_id = record.source_id
         saved = [message for message in view.snapshot.messages if message.get("message_id") == message_id]
         if (len(saved) != 1 or saved[0].get("source") != "delivery"

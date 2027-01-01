@@ -167,3 +167,57 @@ def check_calculation(ctx: EvidenceContext, result: AgentResult, current: dict) 
         if match_receipt(p, entry.receipt, unit=entry.capture.unit) == "support":
             add_proof(ctx, rid, "support", dependencies=(target,), evidence=(entry.evidence_id,),
                       rule=p.rule.id, independent_of=target)
+
+
+def prepare_calculation_publication(state: DialogueState, ctx: EvidenceContext) -> dict | None:
+    """Render a final answer from a current calculation and its independent MCP review."""
+    if (state.goal != "solve" or state.task_id != ctx.scope[1] or state.version != ctx.version
+            or state.progress.stopped or any(issue.blocking for issue in state.issues) or ctx.judgments is None):
+        return None
+    current = ctx.judgments.records
+    receipts = {
+        entry.evidence_id: entry for entry in ctx.receipts.values()
+        if entry.capture.scope == ctx.scope and entry.capture.version == state.version
+        and entry.capture.mode == "mcp_stdio" and entry.receipt.tool_name == FROM_PERIMETER.tool_name
+    }
+    for review in sorted(current.values(), key=lambda record: record.id):
+        if (review.version != state.version or review.status != "VERIFIED" or review.source_type != "role_model"
+                or not isinstance(review.content, dict) or review.content.get("goal_key") != "checked"
+                or len(review.dependency_ids) != 1 or len(review.evidence_ids) != 1):
+            continue
+        target = current.get(review.dependency_ids[0])
+        live = ctx.judgments.arguments.get(review.id)
+        proof = ctx.graph.justifications.get(min(live.support)) if live and live.support else None
+        if (target is None or target.version != state.version or target.status != "VERIFIED"
+                or not isinstance(target.content, dict) or target.content.get("goal_key") != "calculation"
+                or proof is None or proof.independent_of != target.id
+                or review.content.get("target_id") != target.id
+                or ctx.aliases.get(target.source_id) != target.id):
+            continue
+        author = ctx.results.get(target.source_id)
+        original = ctx.judgments.arguments.get(target.id)
+        checked = receipts.get(review.evidence_ids[0])
+        if author is None or original is None or not original.tool_calls or checked is None:
+            continue
+        if checked.capture.call_id in original.tool_calls or checked.capture.request_id == author.request_id:
+            continue
+        calculation_receipts = [
+            entry for entry in receipts.values()
+            if entry.receipt.tool_result_id in author.tool_result_ids
+            and entry.capture.request_id == author.request_id and entry.capture.call_id in original.tool_calls
+        ]
+        if not any(entry.receipt.arguments == checked.receipt.arguments
+                   and entry.receipt.result == checked.receipt.result for entry in calculation_receipts):
+            continue
+        result = checked.receipt.result
+        return {
+            "source": "delivery", "kind": "calculation_result", "version": state.version,
+            "message_id": record_id(ctx.scope, "publication", state.version, target.id, review.id),
+            "target_id": target.id, "review_id": review.id, "result_id": target.source_id,
+            "text": (
+                f"长方形的长是 {result['length']}，周长是 {result['perimeter']}。"
+                f"用周长的一半减去长，得到宽 {result['width']}；长乘以宽，得到面积 {result['area']}。"
+                "好榜样已按本次题设独立核验。"
+            ),
+        }
+    return None

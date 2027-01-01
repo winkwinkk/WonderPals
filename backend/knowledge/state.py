@@ -16,7 +16,7 @@ from .evidence import (
     UpdatePlan, maintain, record_id,
 )
 from .math_claims import canonical_json, match_receipt, parse_proposition, validate_math_receipt
-from .rectangle_task import calculation, check_calculation, revise, start_solve
+from .rectangle_task import calculation, check_calculation, prepare_calculation_publication, revise, start_solve
 
 
 def _request(ctx: EvidenceContext, key: str, event: DialogueEvent) -> AgentRequest:
@@ -496,8 +496,20 @@ def prepare_counterexample_publication(state: DialogueState, context: EvidenceCo
 def plan_published_counterexample(snapshot: SessionSnapshot, context: EvidenceContext,
                                   message_id: str) -> UpdatePlan:
     """Reduce a publication from a snapshot freshly read from the trusted session store."""
+    expected = prepare_counterexample_publication(snapshot.state, context)
+    return _plan_published_message(snapshot, context, message_id, expected)
+
+
+def plan_published_calculation(snapshot: SessionSnapshot, context: EvidenceContext,
+                               message_id: str) -> UpdatePlan:
+    """Acknowledge a checked rectangle answer already saved in the student session."""
+    expected = prepare_calculation_publication(snapshot.state, context)
+    return _plan_published_message(snapshot, context, message_id, expected)
+
+
+def _plan_published_message(snapshot: SessionSnapshot, context: EvidenceContext,
+                            message_id: str, expected: dict | None) -> UpdatePlan:
     state = snapshot.state
-    expected = prepare_counterexample_publication(state, context)
     saved = [message for message in snapshot.messages if message.get("message_id") == message_id]
     if (context.scope != (snapshot.run_id, state.task_id) or expected is None
             or expected["message_id"] != message_id or len(saved) != 1
@@ -515,7 +527,9 @@ def plan_published_counterexample(snapshot: SessionSnapshot, context: EvidenceCo
     content = {key: expected[key] for key in ("kind", "message_id", "target_id", "review_id", "result_id")}
     ctx.graph.add(Evidence(id=delivery_id, version=state.version, source_type="delivery", source_id=message_id,
                            content={**content, "goal_key": "delivered"}, status="PENDING",
-                           reason="Awaiting card proof", dependency_ids=[], evidence_ids=[]))
+                           dependency_ids=[], evidence_ids=[],
+                           reason="Awaiting card proof" if expected["kind"] == "counterexample_result"
+                           else "Awaiting calculation proof"))
     add_proof(ctx, delivery_id, "support", dependencies=(expected["target_id"], expected["review_id"]))
     reports = _refresh(updated, ctx, state, context)
     ctx.processed[message_id] = (fingerprint, "accepted")
