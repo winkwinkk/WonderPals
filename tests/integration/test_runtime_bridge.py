@@ -52,7 +52,7 @@ class ScriptedModel:
         elif data["action"] == "VERIFY":
             self.verify_inputs.append(data)
             return next(self.verify_replies, {
-                "final_response": json.dumps({"explanation": "按同一条件独立检查。"}),
+                "final_response": json.dumps({"explanation": "".join(data["verified_steps"])}),
                 "events": [], "session_id": "scripted-model",
             })
         else:

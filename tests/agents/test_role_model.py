@@ -253,6 +253,8 @@ class RoleModelTests(unittest.TestCase):
                          "error_reason": "将不同数位的数字直接比较。"}
             if original:
                 self.assertEqual(parse(diagnosed, request, receipt).report.error_step.quote, "35>4")
+                with self.assertRaises(ValueError):
+                    parse({**diagnosed, "error_step": {"source_id": "original-event", "quote": ""}}, request, receipt)
                 with self.assertRaisesRegex(ValueError, "original reasoning"):
                     parse({**diagnosed, "error_step": {"source_id": "original-event", "quote": "虚构步骤"}}, request, receipt)
             else:

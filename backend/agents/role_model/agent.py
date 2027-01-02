@@ -1,6 +1,7 @@
 """Prompts, tool selection and evidence-aware projections for the role_model adapter."""
 
 import json
+import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
@@ -12,6 +13,8 @@ from backend.knowledge.math_claims import canonical_json, match_receipt, parse_p
 from backend.shared.decisions import ScheduleDecision
 from backend.shared.runtime import AgentRequest, ToolResult
 from backend.shared.state import Claim, DialogueState, Evidence
+
+from .teaching import active_constraints, lesson_for
 
 from .schemas import (
     DecimalComparison,
@@ -39,7 +42,7 @@ explanation 用短句和学生熟悉的例子，合适时用 self_check 留一�
 _ACTION_PROMPTS = {
     "VERIFY": "核验目标观点，保留原题设和已有依据的出处。",
     "CORRECT": "复算已被驳回的观点，给出有相同回执支持的正确命题。",
-    "REVISE": "修订自己之前的计算。proposition 保留旧观点，corrected_proposition 使用新题设。",
+    "REVISE": "proposition 仅为已失效的历史记录，不能用于计算。只按 constraints 和本次回执修订。",
 }
 _PROPOSITION = TypeAdapter(MathProposition)
 _TARGET_FIELDS = {
@@ -160,9 +163,9 @@ def _plan(target: _Target, action: str) -> ToolCall:
     for key, proposed in tool.arguments.items():
         condition = "perimeter" if key == "target_perimeter" else key
         required = (
-            (target.state.goal == "solve" and tool.name == "rectangle_from_perimeter")
+            (target.state.goal == "solve" and tool.name in {"rectangle_from_perimeter", "rectangle_metrics"})
             or (target.state.goal == "counterexample" and key == "target_perimeter")
-            or (target.state.goal == "qa" and tool.name == "compare_decimal")
+            or (target.state.goal == "qa" and tool.name in {"compare_decimal", "equivalent_decimal"})
         )
         if condition not in constraints and not required:
             continue
@@ -187,8 +190,11 @@ def build_prompts(request: AgentRequest) -> tuple[str, str]:
     tool = _plan(target, request.action)
     data = {
         "action": request.action, "version": request.version, "target_id": target.record.id,
-        "constraints": target.state.constraints, "proposition": target.proposition.model_dump(mode="json"),
-        "evidence": [record.model_dump(mode="json") for record in target.chain],
+        "proposition_role": {"VERIFY": "to_check", "CORRECT": "rejected", "REVISE": "obsolete"}[request.action],
+        "constraints": active_constraints(target.state.constraints),
+        "proposition": target.proposition.model_dump(mode="json"),
+        "evidence": [record.model_dump(mode="json") for record in target.chain
+                     if record.version == request.version and record.status == "VERIFIED"],
         "tool": {"name": tool.name, "arguments": tool.arguments},
     }
     system = SYSTEM_PROMPT + _ACTION_PROMPTS[request.action] + "\n" + json.dumps(
@@ -278,6 +284,18 @@ def _match(proposition: MathProposition, receipt: ToolResult, unit: str | None):
     return match_receipt(parse_proposition(proposition.model_dump(exclude_none=True)), receipt, unit=unit)
 
 
+def _replacement(original: MathProposition, receipt: ToolResult, unit: str | None) -> MathProposition:
+    """Build a replacement only from a previously scoped and validated tool result."""
+    args, result = receipt.arguments, receipt.result
+    if isinstance(original, DecimalComparison):
+        return DecimalComparison(kind=original.kind, **args, op={-1: "lt", 0: "eq", 1: "gt"}[result["comparison"]])
+    if isinstance(original, DecimalEquivalence):
+        return DecimalEquivalence(kind=original.kind, **args, expected=result["equivalent"], rule=result["rule"])
+    if isinstance(original, RectangleCalculation):
+        return RectangleCalculation(kind=original.kind, **result, unit=unit)
+    return original.model_copy(update={"expected": result["is_counterexample"]})
+
+
 def _project(report: VerificationReport, target: _Target) -> RoleResult:
     content = target.record.content
     references, tools = (target.record.id,), tuple(report.tool_result_ids)
@@ -326,6 +344,18 @@ def _reject_json_constant(value: str):
 def parse_report(raw: str, request: AgentRequest, receipts: Iterable[TrustedReceipt],
                  *, allow_mock: bool = False) -> RoleResult:
     """Validate a teaching report before exposing a reducer-compatible artifact."""
+    try:
+        return _parse_legacy_report(raw, request, receipts, allow_mock=allow_mock)
+    except (ValueError, TypeError, RecursionError) as exc:
+        logging.getLogger(__name__).info(
+            "legacy_teaching action=%s attempt=1 stage=rejected reason=%s",
+            request.action, type(exc).__name__,
+        )
+        raise
+
+
+def _parse_legacy_report(raw: str, request: AgentRequest, receipts: Iterable[TrustedReceipt],
+                         *, allow_mock: bool) -> RoleResult:
     target = _resolve_target(request)
     data = json.loads(raw, object_pairs_hook=_unique_json_fields, parse_constant=_reject_json_constant)
     report = VerificationReport.model_validate(data, strict=True)
@@ -337,16 +367,23 @@ def parse_report(raw: str, request: AgentRequest, receipts: Iterable[TrustedRece
     if report.verdict == "needs_evidence":
         if report.tool_result_ids or report.findings or report.corrected_proposition is not None:
             raise ValueError("An unresolved report cannot assert a finding or correction")
+        logging.getLogger(__name__).info("legacy_teaching action=%s attempt=1 stage=needs_evidence", request.action)
+        report = report.model_copy(update={
+            "explanation": "暂时没有足够的依据，我们还需要核对。", "self_check": None,
+            "collaboration_request": None,
+        })
         return RoleResult(report, None, "needs_evidence")
 
     receipt = _select_receipt(report, request, target, receipts, allow_mock=allow_mock)
     unit = _plan(target, request.action).unit
     corrected = report.corrected_proposition
+    verdict = "correct"
     if request.action != "REVISE":
-        expected = "support" if report.verdict == "correct" else "refute"
-        if _match(target.proposition, receipt, unit) != expected:
+        polarity = _match(target.proposition, receipt, unit)
+        verdict = "correct" if polarity == "support" else "incorrect"
+        if polarity is None or verdict != report.verdict:
             raise ValueError("Verification opinion conflicts with the receipt")
-    if request.action == "REVISE" and report.verdict != "correct":
+    elif report.verdict != "correct":
         raise ValueError("A revision must confirm the new calculation")
     if request.action == "CORRECT" and report.verdict != "incorrect":
         raise ValueError("A correction must show that the original claim is wrong")
@@ -355,4 +392,23 @@ def parse_report(raw: str, request: AgentRequest, receipts: Iterable[TrustedRece
     if corrected is not None:
         if corrected.kind != target.proposition.kind or _match(corrected, receipt, unit) != "support":
             raise ValueError("Replacement proposition is not supported by the independent receipt")
+    # Legacy single-call adapter: C has already consumed the model response.
+    # Validate its full envelope above, then rebuild the publishable fields.
+    lesson = lesson_for(receipt, unit)
+    accepted = lesson.accepts_teaching(report.explanation, report.self_check, report.verdict)
+    logging.getLogger(__name__).info(
+        "legacy_teaching action=%s attempt=1 stage=%s source=%s", request.action,
+        "accepted" if accepted else "unverified_teaching", "model" if accepted else "template_fallback",
+    )
+    report = VerificationReport(
+        action=request.action, target_id=target.record.id, version=request.version,
+        proposition=target.proposition, verdict=verdict, references=[target.record.id],
+        findings=[{"tool_result_id": receipt.tool_result_id, "result": receipt.result}],
+        tool_result_ids=[receipt.tool_result_id],
+        corrected_proposition=_replacement(target.proposition, receipt, unit) if corrected else None,
+        explanation=report.explanation if accepted else lesson.text,
+        self_check=report.self_check if accepted else lesson.question,
+        error_step=report.error_step,
+        error_reason="这一步不能说明原来的结论。请对照下面的核验过程。" if report.error_step else None,
+    )
     return _project(report, target)
