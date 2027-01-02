@@ -13,6 +13,7 @@ from backend.runtime.executor import DshExecutor
 from backend.runtime.integrated import IntegratedRuntime
 from backend.runtime.logger import JsonlLogger
 from backend.runtime.math_mcp import MathMcpClient
+from backend.runtime.dsh_mcp import DshMcpClient
 from backend.runtime.session import SessionConflict, StepInProgress
 from . import agent_routes, session_routes, control_routes, evidence_routes
 from .service import ApplicationService, InvalidAgentTask, RuntimeUnavailable
@@ -25,11 +26,14 @@ class LazyDshAdapter:
         except (DshError, ValueError):
             raise RuntimeUnavailable() from None
 
+    def run_math(self, *args, **kwargs):
+        return DshAdapter(DshSettings.from_env()).run_math(*args, **kwargs)
+
     def run(self, *args, **kwargs):
         return DshAdapter(DshSettings.from_env()).run(*args, **kwargs)
 
 
-def create_app(*, service=None, tools_factory=MathMcpClient, adapter=None,
+def create_app(*, service=None, tools_factory=None, adapter=None,
                log_path: str | Path = "runs/web/events.jsonl", cors_origins=()):
     @asynccontextmanager
     async def lifespan(app):
@@ -39,7 +43,13 @@ def create_app(*, service=None, tools_factory=MathMcpClient, adapter=None,
         else:
             model = adapter or LazyDshAdapter()
             logger = JsonlLogger(log_path)
-            with tools_factory() as tools:
+            if tools_factory is not None:
+                factory = tools_factory
+            elif isinstance(model, (DshAdapter, LazyDshAdapter)):
+                factory = lambda: DshMcpClient(model)
+            else:
+                factory = MathMcpClient
+            with factory() as tools:
                 app.state.service = ApplicationService(IntegratedRuntime(model, logger, tools), tools,
                     text_runtime=DshExecutor(model, logger),
                     check_ready=model.check_ready if isinstance(model, LazyDshAdapter) else None)

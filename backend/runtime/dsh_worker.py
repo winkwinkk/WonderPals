@@ -16,6 +16,13 @@ def project_event(event: dict) -> dict | None:
                     usage = chunk.get("usage")
                     break
         return {"type": kind, "usage": usage, "seq": event.get("seq")}
+    if kind == "tool/call":
+        return {"type": kind, "seq": event.get("seq"), "data": {
+            k: data.get(k) for k in ("callId", "name", "arguments")}}
+    if kind == "tool/result":
+        message = data.get("message", {})
+        return {"type": kind, "seq": event.get("seq"), "data": {"message": {
+            k: message.get(k) for k in ("toolCallId", "content", "isError")}}}
     if kind in ("turn/start", "step/start", "step/end", "turn/end"):
         return {"type": kind, "seq": event.get("seq")}
     return None

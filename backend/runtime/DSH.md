@@ -10,7 +10,7 @@
 - 支持 ecnu-chat（ChatECNU）与 deepseek-official 两条明确路由。
 - ChatECNU 的 sdk-minimal + llm-pi-ai 路由已完成真实 EXPLAIN 回归；三组修复后样本的 JSON 和数学讲解经逐项核对通过。
 - 本次真实模型为 ecnu-plus；密钥从本地配置读取，不写入报告。详见 docs/C_ChatECNU_EXPLAIN_Regression.md。
-- 当前没有 DSH→Math MCP 连接，不把 Python 的 MCP Server 测试当作这条链路。
+- 默认真实应用已接入 DSH→Math MCP；配置、事件与实际验证见 [C_DSH_MCP.md](../../docs/C_DSH_MCP.md)。文本 CLI 仍是无工具解释入口。
 
 ## 安装和配置
 
@@ -70,8 +70,8 @@ DEEPSEEK_API_KEY=在本地填写官方密钥
 → bundled DSH runtime → 模型 → 讲解卡严格校验 → AgentResult + JSONL。
 
 SDK 采用 sdk-minimal；DSH_PROVIDER 决定模型路由，DSH_SYSTEM_PROMPT 设置系统指令。补丁关闭 shell、
-图片读取、日志上传、包清单上传、自动压缩和模型重试。本批仅文本模式，数学
-解释仍待 B 核验。后续接 MCP 时需显式修改 C 的 profile，并采集真实工具事件。
+图片读取、日志上传、包清单上传、自动压缩和 SDK 模型重试。run_clever 仍是文本模式；
+FastAPI 的真实默认路径增加 MCP 插件补丁并采集真实 SDK 工具事件，详见 docs/C_DSH_MCP.md。
 
 每次调用使用独立 dsh session ID 和工作目录，仅传入明确的共享 context；
 不会恢复其他角色或旧请求历史。共享 DSH home 为 runs/dsh-home。

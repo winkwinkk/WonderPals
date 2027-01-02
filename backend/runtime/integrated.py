@@ -246,6 +246,8 @@ class IntegratedRuntime:
                 raise ValueError("No executor registered for role")
         except Exception as exc:
             result.error = "角色执行或结构化校验失败：" + type(exc).__name__
+        if callable(getattr(type(self.tools), "take_model_events", None)):
+            responses.append({"events": self.tools.take_model_events(request.request_id)})
         attempts = [e for response in responses for e in response.get("events", [])
                     if e.get("type") in {"assistant/message", "assistant/attempt"}]
         def total(key):
@@ -259,6 +261,8 @@ class IntegratedRuntime:
                      **({"verify_diagnostics": verify_diagnostics} if verify_diagnostics is not None else {}),
                      **({"mischief_diagnostics": mischief_diagnostics} if mischief_diagnostics is not None else {}),
                      **({"clever_diagnostics": clever_diagnostics} if clever_diagnostics is not None else {}),
+                     **({"runtime_events": [event for row in responses for event in row.get("events", [])]}
+                        if callable(getattr(type(self.tools), "take_model_events", None)) else {}),
                      "usage": {"model_requests": len(attempts) if attempts else None,
                                "input_tokens": total("inputTokens"), "output_tokens": total("outputTokens")}}))
         return result

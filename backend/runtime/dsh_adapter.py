@@ -68,6 +68,14 @@ class DshAdapter:
         self.settings = settings
 
     def run(self, system: str, user: str, *, agent_id: str) -> dict:
+        return self._run(system, user, agent_id=agent_id)
+
+    def run_math(self, request, name, arguments):
+        system = '必须调用指定的 MCP 数学工具一次，不要自行计算替代，不调用其他工具。工具返回后只回复完成。'
+        user = json.dumps({'tool': 'mcp__math__' + name, 'arguments': arguments}, ensure_ascii=False)
+        return self._run(system, user, agent_id=request.agent_id, native_math=True)
+
+    def _run(self, system, user, *, agent_id, native_math=False):
         settings = self.settings
         # Independent request/role history. Shared context is explicitly supplied by caller.
         session_id = f"wonderpals-{agent_id}-{uuid4().hex}"
@@ -85,6 +93,15 @@ class DshAdapter:
                                  "baseURL": settings.base_url, "models": [{"id": settings.model}]}}}}]},
             ]), encoding="utf-8")
             patches.append(str(route_patch))
+        if native_math:
+            native_patch = workspace / 'math.patch.json'
+            native_patch.write_text(json.dumps([{'insert': [{'id': 'wonderpals-math',
+                'name': '@deepseek-ai/dsh-mcp-client', 'config': {'serverName': 'math',
+                'transport': 'stdio', 'command': sys.executable,
+                'args': ['-B', '-m', 'backend.math_mcp.server'], 'cwd': str(ROOT),
+                'startupTimeoutMs': 15000, 'toolCallTimeoutMs': 10000,
+                'failOnStartupError': True, 'reconnect': {'enabled': False}}}]}]), encoding='utf-8')
+            patches.append(str(native_patch))
         payload = {
             "system": system, "user": user, "session_id": session_id,
             "config": {"provider": settings.provider, "model": settings.model,
