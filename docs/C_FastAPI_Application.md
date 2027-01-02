@@ -56,8 +56,10 @@ S1/S2，max_steps 为 1–100 的整数。每个会话保存独立的策略和 E
 {"text":"为什么 0.4 等于 0.40？","action":"EXPLAIN"}
 ```
 
-action 默认 EXPLAIN，也支持 HINT。沿用 DshExecutor 纯文本讲解入口；不把说明文字
-自动写成 B 的已核验数学证据，也不宣称已完成生产交付。
+action 默认 EXPLAIN，也支持 HINT。B 可识别的受控数学题在 EXPLAIN 时接入真实本地
+MCP，后端从可信回执组装 comparison/calculation，教学讲解位于 result.report；
+HINT 和 B 无法识别的题目沿用 DshExecutor 文本讲解，artifact 为 explanation_card。
+不从教学文字提取数学证据，也不会在独立入口自动邀请其他角色。
 
 捣蛋鬼：
 
@@ -109,8 +111,11 @@ B 当前支持受控题面而不是通用自然语言解析，例如小数题为
 默认不开放跨域；同源或 Vite proxy 可直接使用。需要跨域时通过
 `create_app(cors_origins=("http://localhost:5173",))` 显式指定来源。
 
-真实模型质量、DSH 自身的 MCP Client、正式答案交付和用量汇总仍按原待办推进。
+生产 step 已接入 B 的反例、小数等值、长方形计算可信交付：先保存 delivery 消息，
+再调用对应 plan_published_* 提交交付证据，由 A.evaluate 判断完成；长方形需先完成独立复核。
 本应用不会启用 plan_fixture_delivery，也不会因为页面出现消息就自行标记 COMPLETED。
+真实模型质量和 DSH 自身的 MCP Client 接线仍需联调。本次四项修复及验证边界见
+[C_Clever_Production_Fixes.md](C_Clever_Production_Fixes.md)。
 
 ## 测试
 

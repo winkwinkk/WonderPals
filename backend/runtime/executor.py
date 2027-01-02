@@ -4,6 +4,7 @@ import subprocess
 import time
 
 from backend.agents.clever.agent import build_prompts, parse_card
+from backend.agents.clever.output import CleverOutputError, RETRY_FORMAT, response_text
 
 from backend.shared.runtime import AgentRequest, AgentResult, DialogueEvent
 from .logger import JsonlLogger
@@ -72,14 +73,27 @@ class DshExecutor:
                              artifact_type=None, artifact=None, proposed_claims=[],
                              references=[], collaboration_request=None, tool_result_ids=[], error=None)
         response = None
+        responses, diagnostics = [], []
         try:
             system, user = build_prompts(request)
-            response = self.adapter.run(system, user, agent_id=request.agent_id)
             state = request.context.get("state", {})
             source_ids = [r["id"] for bucket in ("claims", "evidence")
                           for r in state.get(bucket, [])
                           if r.get("version") == request.version and r.get("status") == "VERIFIED"]
-            card = parse_card(response["final_response"], request, source_ids=source_ids)
+            for attempt in (1, 2):
+                response = self.adapter.run(system, user, agent_id=request.agent_id)
+                if isinstance(response, dict):
+                    responses.append(response)
+                try:
+                    card = parse_card(response_text(response), request, source_ids=source_ids)
+                except CleverOutputError as exc:
+                    diagnostics.append({"attempt": attempt, "stage": exc.stage})
+                    if not exc.retryable or attempt == 2:
+                        raise
+                    system += "\n" + RETRY_FORMAT
+                else:
+                    diagnostics.append({"attempt": attempt, "stage": "accepted"})
+                    break
             result.artifact_type = "explanation_card"
             result.artifact = card.model_dump(mode="json")
             result.references = card.references
@@ -93,7 +107,8 @@ class DshExecutor:
         except Exception as exc:
             # Return a bounded classification. Raw provider/validation messages may contain credentials.
             result.error = f"DSH 执行或讲解卡校验失败：{type(exc).__name__}"
-        events = response.get("events", []) if response else []
+        events = [e for row in responses if isinstance(row.get("events"), list)
+                  for e in row["events"] if isinstance(e, dict)]
         attempts = [e for e in events if e.get("type") in ("assistant/message", "assistant/attempt")]
         usages = [e.get("usage") for e in attempts]
         def total(key):
@@ -107,9 +122,10 @@ class DshExecutor:
             version=request.version, type="AGENT_ERROR" if result.error else "AGENT_RESULT",
             source="dsh", related_ids=[request.request_id, result.result_id],
             payload={"session_id": request.session_id,
-                     "dsh_session_id": response.get("session_id") if response else None,
+                     "dsh_session_id": response.get("session_id") if isinstance(response, dict) else None,
                      "result": result.model_dump(mode="json"), "usage": usage,
                      "runtime_events": events,
-                     "raw_response": response.get("final_response") if response else None},
+                     "clever_diagnostics": diagnostics,
+                     "raw_response": response.get("final_response") if isinstance(response, dict) else None},
         ))
         return result

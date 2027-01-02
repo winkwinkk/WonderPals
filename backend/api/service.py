@@ -5,10 +5,13 @@ from uuid import uuid4
 from backend.knowledge.evidence_query import EvidenceReadView
 from backend.knowledge.state import (
     EvidenceStateUpdater, plan_published_counterexample, prepare_counterexample_publication,
+    plan_published_calculation, plan_published_equivalence,
 )
+from backend.knowledge.rectangle_task import prepare_calculation_publication
+from backend.knowledge.decimal_task import prepare_equivalence_publication
 from backend.orchestration.engine import Engine
 from backend.orchestration.termination import evaluate
-from backend.runtime.evidence_session import EvidenceSessionStore, EvidenceSessionAdapter
+from backend.runtime.evidence_session import EvidenceSessionStore, EvidenceSessionAdapter, EvidenceUpdateRejected
 from backend.shared.runtime import AgentRequest, DialogueEvent, SessionSnapshot
 from backend.shared.state import DialogueState, Progress
 from .schemas import AgentRunResponse, CreatedSession, CreateSession
@@ -94,7 +97,16 @@ class ApplicationService:
             return None
         scope = (snapshot.run_id, snapshot.state.task_id)
         context = self.sessions.load_context(scope)
-        message = prepare_counterexample_publication(snapshot.state, context)
+        state = snapshot.state
+        if state.goal == "counterexample":
+            prepare, publish = prepare_counterexample_publication, plan_published_counterexample
+        elif state.goal == "solve":
+            prepare, publish = prepare_calculation_publication, plan_published_calculation
+        elif state.goal == "qa" and state.constraints.get("problem_kind") == "decimal_equivalent":
+            prepare, publish = prepare_equivalence_publication, plan_published_equivalence
+        else:
+            return None
+        message = prepare(state, context)
         if message is None:
             return None
         message_id = message["message_id"]
@@ -104,7 +116,7 @@ class ApplicationService:
 
         committed = self.sessions.load(snapshot.run_id)
         context = self.sessions.load_context(scope)
-        plan = plan_published_counterexample(committed, context, message_id)
+        plan = publish(committed, context, message_id)
         self.sessions.stage(plan)
         committed.state = plan.next_state
         committed.control_decision = evaluate(committed.state)
@@ -124,12 +136,22 @@ class ApplicationService:
         self.check_ready()
         created = self.create(CreateSession())
         sid, run = created.session_id, created.snapshot.run_id
-        # Independent clever tutoring uses its existing text contract, without
-        # inventing a B mathematical delivery or starting other roles.
+        # Recognized EXPLAIN tasks use trusted mathematics; HINT and unrecognized
+        # questions retain text tutoring. Independent calls never start peers.
         text_mode = agent_id == "clever" and self.text_runtime is not None
         with self.store.step_guard(sid):
             with self._lock:
-                if not text_mode:
+                submitted = False
+                if text_mode and action == "EXPLAIN":
+                    try:
+                        self.submit_event(run, DialogueEvent(event_id=uuid4().hex, run_id=run,
+                            task_id=created.snapshot.state.task_id, version=1, type="USER_INPUT",
+                            source="student", payload={"text": body.text}, related_ids=[]))
+                    except EvidenceUpdateRejected:
+                        self.sessions.load(run)  # discard a rejected transaction; keep text-only tutoring
+                    else:
+                        text_mode, submitted = False, True
+                if not text_mode and not submitted:
                     self.submit_event(run, DialogueEvent(event_id=uuid4().hex, run_id=run,
                         task_id=created.snapshot.state.task_id, version=1, type="USER_INPUT",
                         source="student", payload={"text": body.text}, related_ids=[]))
@@ -139,6 +161,11 @@ class ApplicationService:
                             source="student", payload={"text": body.claim}, related_ids=[]))
                 snap = self.sessions.load(run)
                 target = None
+                if agent_id == "clever" and not text_mode:
+                    targets = [i.target_id for i in snap.state.issues if i.kind == "EXPLAIN"]
+                    if len(targets) != 1:
+                        raise InvalidAgentTask("当前题目没有唯一讲解目标")
+                    target = targets[0]
                 if agent_id == "mischief":
                     targets = [i.target_id for i in snap.state.issues if i.kind == "CHALLENGE"]
                     if len(targets) != 1:

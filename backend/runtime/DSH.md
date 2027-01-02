@@ -8,8 +8,8 @@
 - 已验证 clever-text.patch.yml 能解析并合并。
 - 本批新增的离线测试使用明确的测试替身，不计作真实模型实测。
 - 支持 ecnu-chat（ChatECNU）与 deepseek-official 两条明确路由。
-- ChatECNU 的 sdk-minimal + llm-pi-ai 路由已完成本机 SDK 初始化握手，未发送模型请求。
-- 真实模型回答仍未验证；密钥需要来自所选服务的本地配置。
+- ChatECNU 的 sdk-minimal + llm-pi-ai 路由已完成真实 EXPLAIN 回归；三组修复后样本的 JSON 和数学讲解经逐项核对通过。
+- 本次真实模型为 ecnu-plus；密钥从本地配置读取，不写入报告。详见 docs/C_ChatECNU_EXPLAIN_Regression.md。
 - 当前没有 DSH→Math MCP 连接，不把 Python 的 MCP Server 测试当作这条链路。
 
 ## 安装和配置
@@ -77,6 +77,10 @@ SDK 采用 sdk-minimal；DSH_PROVIDER 决定模型路由，DSH_SYSTEM_PROMPT 设
 不会恢复其他角色或旧请求历史。共享 DSH home 为 runs/dsh-home。
 同步契约不变；worker 子进程隔离完整活动的超时，超时终止本次 worker 树，
 不自动重试，避免多次收费或重复产物。服务接入时仍需使用会话锁和版本检查。
+
+上面的“不自动重试”指模型执行异常和超时。C 讲解输出格式不合法时允许额外请求
+一次模型，最多两次；严格 JSON 解析不猜补未转义引号。后端数学工具只运行一次。
+两次格式尝试的模型事件和 Token 均计入日志。
 
 模型次数从 assistant/message 和失败的 assistant/attempt 事件统计；
 缺事件或缺 Token 样本时为 null。成功运行后原始回答及经过裁剪的事件可追溯，

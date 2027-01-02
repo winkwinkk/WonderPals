@@ -5,6 +5,8 @@ from threading import Lock
 from uuid import uuid4
 
 from backend.agents.clever import structured as clever
+from backend.agents.clever import trusted as clever_trusted
+from backend.agents.clever.output import CleverOutputError, RETRY_FORMAT, response_text
 from backend.agents.mischief import execution as mischief
 from backend.agents.role_model import agent as role_model
 from backend.agents.role_model.verify import RETRY_TEACHING_FORMAT, VerifyReportError, prepare_verify
@@ -13,7 +15,7 @@ from backend.shared.runtime import AgentResult, DialogueEvent, ToolResult
 
 
 class IntegratedRuntime:
-    """Structured VERIFY and CHALLENGE each allow one model format retry.
+    """Structured role responses allow one bounded model format retry.
 
     Tools run in this trusted Python boundary before the DSH text request;
     this does not claim the DSH model autonomously called an MCP tool.
@@ -155,6 +157,40 @@ class IntegratedRuntime:
                 diagnostics.append({**detail, "stage": "accepted", "markdown_fence": raw.strip().startswith("```")})
                 return outcome
 
+    def _clever(self, request, result, run_model, diagnostics):
+        name, arguments = clever.tool_plan(request)
+        state = clever.current_state(request)
+        event, receipt = self._tool(request, name, arguments, unit=state.constraints.get("unit"))
+        if receipt.error is not None or event.payload.get("is_error") is True:
+            result.disposition = "needs_evidence"
+            result.report = {"explanation": "本次工具未能给出有效结果，请检查题目条件。"}
+            return
+        capture = self.tools.capture(event)
+        if capture is None:
+            raise ValueError("Missing trusted clever capture")
+        facts = clever_trusted.prepare(request, TrustedReceipt(capture, receipt,
+            record_id(capture.scope, "receipt", capture.version, capture.call_id)))
+        system, user = facts.prompts()
+        for attempt in (1, 2):
+            response = run_model(system, user, agent_id="clever")
+            try:
+                card, projection = facts.finish(response_text(response))
+            except CleverOutputError as exc:
+                diagnostics.append({"attempt": attempt, "stage": exc.stage})
+                if not exc.retryable or attempt == 2:
+                    raise
+                system += "\n" + RETRY_FORMAT
+            else:
+                diagnostics.append({"attempt": attempt, "stage": "accepted"})
+                result.report = card.model_dump(mode="json", exclude={"business"})
+                if projection is None:
+                    result.disposition = "report_only"
+                else:
+                    result.artifact_type, result.artifact = projection
+                    result.references = card.references
+                    result.tool_result_ids = card.tool_result_ids
+                return
+
     def execute_agent(self, request):
         if request.agent_id in self.delegates:
             delegate = self.delegates[request.agent_id]
@@ -170,35 +206,19 @@ class IntegratedRuntime:
             agent_id=request.agent_id, version=request.version, artifact_type=None, artifact=None,
             proposed_claims=[], references=[], tool_result_ids=[], collaboration_request=None, error=None)
         responses = []
+        clever_diagnostics = [] if request.agent_id == "clever" else None
         verify_diagnostics = [] if request.agent_id == "role_model" and request.action == "VERIFY" else None
         mischief_diagnostics = [] if request.agent_id == "mischief" and request.action == "CHALLENGE" else None
         def run_model(system, user, *, agent_id):
             response = self.adapter.run(system, user, agent_id=agent_id)
-            if verify_diagnostics is None and mischief_diagnostics is None:
-                responses.append(response)
-            elif isinstance(response, dict) and isinstance(response.get("events"), list):
+            if isinstance(response, dict) and isinstance(response.get("events"), list):
                 responses.append({"events": [e for e in response["events"] if isinstance(e, dict)]})
             return response
         try:
             if mischief_diagnostics is not None:
                 self._mischief(request, result, run_model, mischief_diagnostics)
             elif request.agent_id == "clever":
-                name, arguments = clever.tool_plan(request)
-                event, receipt = self._tool(request, name, arguments)
-                if receipt.error:
-                    result.disposition = "needs_evidence"
-                    result.report = {"explanation": "本次工具未能给出有效结果，请检查题目条件。"}
-                else:
-                    system, user = clever.build_prompts(request, [receipt])
-                    response = run_model(system, user, agent_id="clever")
-                    card, projection = clever.parse_card(response["final_response"], request, [receipt])
-                    result.report = card.model_dump(mode="json", exclude={"business"})
-                    if projection is None:
-                        result.disposition = "report_only"
-                    else:
-                        result.artifact_type, result.artifact = projection
-                        result.references = card.references
-                        result.tool_result_ids = card.tool_result_ids
+                self._clever(request, result, run_model, clever_diagnostics)
             elif request.agent_id == "role_model":
                 if verify_diagnostics is not None:
                     outcome = self._verify_role_model(request, run_model, verify_diagnostics)
@@ -229,7 +249,7 @@ class IntegratedRuntime:
         attempts = [e for response in responses for e in response.get("events", [])
                     if e.get("type") in {"assistant/message", "assistant/attempt"}]
         def total(key):
-            values = [(e.get("usage") or {}).get(key) for e in attempts]
+            values = [e["usage"].get(key) if isinstance(e.get("usage"), dict) else None for e in attempts]
             return sum(values) if values and all(type(v) is int and v >= 0 for v in values) else None
         self.log_event(DialogueEvent(event_id=uuid4().hex, run_id=request.run_id, task_id=request.task_id,
             version=request.version, type="AGENT_ERROR" if result.error else "AGENT_REPORT",
@@ -238,6 +258,7 @@ class IntegratedRuntime:
                      "report": result.report, "error": result.error,
                      **({"verify_diagnostics": verify_diagnostics} if verify_diagnostics is not None else {}),
                      **({"mischief_diagnostics": mischief_diagnostics} if mischief_diagnostics is not None else {}),
+                     **({"clever_diagnostics": clever_diagnostics} if clever_diagnostics is not None else {}),
                      "usage": {"model_requests": len(attempts) if attempts else None,
                                "input_tokens": total("inputTokens"), "output_tokens": total("outputTokens")}}))
         return result

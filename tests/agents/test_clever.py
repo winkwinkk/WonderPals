@@ -2,6 +2,7 @@ import json
 import unittest
 
 from backend.agents.clever.agent import build_prompts, parse_card
+from backend.agents.clever.output import CleverOutputError, RETRY_FORMAT, teaching_instructions
 from tests.runtime.helpers import request
 
 
@@ -46,3 +47,26 @@ class CleverTests(unittest.TestCase):
         for req in (request("mischief"), request().model_copy(update={"action": "VERIFY"})):
             with self.assertRaises(ValueError):
                 build_prompts(req)
+
+    def test_prompt_uses_one_teaching_shape_and_distinguishes_explain_from_hint(self):
+        system, _ = build_prompts(request())
+        self.assertIn("1 个十分之一等于 10 个百分之一", system)
+        self.assertIn("可以明确说明原题答案", system)
+        self.assertNotIn("mode=", system)
+        self.assertNotIn("列入 pending_checks", system)
+        self.assertNotIn("讲解不能泄露原题答案", system)
+        self.assertIn("未转义的英文双引号", system)
+        self.assertIn("只保留核对正确的教学步骤", system)
+        hint, _ = build_prompts(request().model_copy(update={"action": "HINT"}))
+        self.assertIn("必须提供 self_check", hint)
+        self.assertIn("不揭示原题答案", hint)
+        self.assertIn("未转义的英文双引号", RETRY_FORMAT)
+        self.assertIn("学生的一个问题", teaching_instructions())
+
+    def test_unescaped_quotes_are_rejected_and_valid_chinese_or_escaped_quotes_work(self):
+        req = request()
+        with self.assertRaises(CleverOutputError):
+            parse_card('{"explanation":"0.4表示"十分之四"。"}', req)
+        for text in ('0.4表示「十分之四」。', '0.4表示"十分之四"。'):
+            raw = json.dumps({"explanation": text}, ensure_ascii=False)
+            self.assertEqual(parse_card(raw, req).steps[0].explanation, text)

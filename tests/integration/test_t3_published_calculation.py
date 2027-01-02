@@ -24,6 +24,9 @@ class PublishedCalculationTests(TestCase):
         app = create_app(adapter=self.model, log_path=Path(folder) / "events.jsonl")
         self.client = self.enterContext(TestClient(app))
         self.service = app.state.service
+        # Keep manual publication and injected save-failure tests independent of
+        # C auto-publication, which is exercised by test_clever_production.
+        self.enterContext(patch.object(self.service, "_publish_counterexample", return_value=None))
         response = self.client.post("/sessions", json={})
         self.assertEqual(response.status_code, 201)
         opened = response.json()

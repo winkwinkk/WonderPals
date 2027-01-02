@@ -3,6 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -58,6 +59,9 @@ class MathEntryTests(TestCase):
         app = create_app(adapter=self.model, log_path=Path(folder) / "events.jsonl")
         self.client = self.enterContext(TestClient(app))
         self.service = app.state.service
+        # Exercise B's ordered manual publication below without C auto-publishing
+        # first. C's test_clever_production covers the automatic /step path.
+        self.enterContext(patch.object(self.service, "_publish_counterexample", return_value=None))
         self.clever = MathEntryClever(self.service.tools)
         self.service.runtime.delegates["clever"] = self.clever
 

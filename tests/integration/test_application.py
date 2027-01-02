@@ -18,6 +18,9 @@ from tests.integration.test_mischief_runtime import MischiefModel
 class ApplicationModel(MischiefModel):
     def run(self, system, user, *, agent_id):
         data = json.loads(user)
+        if agent_id == "clever" and "facts" in data:
+            self.calls.append(agent_id)
+            return {"final_response": json.dumps({"explanation": "根据当前题设理解工具结果。"}), "events": [], "session_id": "test-only"}
         if agent_id == "clever" and "tool_receipts" not in data:
             self.calls.append(agent_id)
             output = card("hint" if data["action"] == "HINT" else "explain")
@@ -108,7 +111,8 @@ class ApplicationTests(TestCase):
             data = response.json()
             self.assertIsNone(data["result"]["error"])
             self.assertEqual(self.model.calls[start:], ["clever"])
-            self.assertEqual(data["result"]["artifact"]["mode"], "hint" if action == "HINT" else "explain")
+            teaching = data["result"]["artifact"] if action == "HINT" else data["result"]["report"]
+            self.assertEqual(teaching["mode"], "hint" if action == "HINT" else "explain")
             if action == "HINT":
                 self.assertIsNone(data["result"]["artifact"]["final_answer"])
             self.assertEqual(self.client.get(f"/sessions/{data['session_id']}").status_code, 200)
