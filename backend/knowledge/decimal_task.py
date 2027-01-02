@@ -71,6 +71,13 @@ def register_assertion(ctx: EvidenceContext, event: DialogueEvent, text: str) ->
     left, relation, right = match.groups()
     data = {"kind": "decimal_compare", "left": left, "right": right, "op": _OPERATORS[relation]}
     _require_comparison(ctx, data)
+    # A later assertion opens a new discussion even within the same task version.
+    # Keep the saved message for audit, but retire its proof of delivery.
+    ctx.graph.set_withdrawn(
+        node.id for node in ctx.graph.nodes.values()
+        if node.version == ctx.version and node.source_type == "delivery"
+        and isinstance(node.content, dict) and node.content.get("kind") == "comparison_result"
+    )
     ctx.graph.add(Claim(id=record_id(ctx.scope, "decimal-assertion", ctx.version, event.event_id),
                         version=ctx.version, source_type=event.source, source_id=event.event_id,
                         content={**data, "assertion": True, "text": text}, status="PENDING",
@@ -169,6 +176,100 @@ def prepare_equivalence_publication(state: DialogueState, ctx: EvidenceContext) 
                 "target_id": answer.id, "result_id": result.result_id, "text": text,
             }
     return None
+
+
+def _comparison_basis(ctx: EvidenceContext, answer: Claim, fixes: list[Claim]) -> list[str] | None:
+    """Pin the selected proofs and a live refutation, never the rejected claim itself."""
+    keys = set()
+    for node in [answer, *fixes]:
+        if node.id in ctx.graph.withdrawn or len(node.evidence_ids) != 1:
+            return None
+        keys.update(node.evidence_ids)
+    for fix in fixes:
+        live = ctx.judgments.arguments.get(fix.content["corrects"])
+        if not live or not live.refutations or live.support:
+            return None
+        proof = ctx.graph.justifications.get(min(live.refutations))
+        if not proof or proof.rule_id != COMPARE.id or len(proof.evidence) != 1:
+            return None
+        keys.update(proof.evidence)
+
+    proposition = parse_proposition({key: answer.content[key] for key in _FIELDS})
+    for key in keys:
+        record = ctx.judgments.records.get(key)
+        if (record is None or record.source_type != "tool" or record.version != ctx.version
+                or record.status != "VERIFIED" or key in ctx.graph.withdrawn or not isinstance(record.content, dict)):
+            return None
+        entry = ctx.receipts.get(record.content.get("tool_result_id"))
+        if entry is None:
+            return None
+        capture, receipt = entry.capture, entry.receipt
+        request = ctx.requests.get(capture.request_id)
+        if (capture.scope != ctx.scope or capture.version != ctx.version or capture.mode != "mcp_stdio"
+                or capture.request_id in ctx.revoked_requests or request is None or request.version != ctx.version
+                or (request.run_id, request.task_id) != ctx.scope or request.request_id != capture.request_id
+                or capture.request_id != receipt.request_id or capture.event_id != receipt.source_event_id
+                or record.source_id != capture.event_id or capture.call_id not in ctx.call_ids
+                or receipt.tool_result_id != record.content.get("tool_result_id")
+                or capture.call_id != record.content.get("call_id") or entry.evidence_id != key
+                or key != record_id(ctx.scope, "receipt", ctx.version, capture.call_id)):
+            return None
+        try:
+            if match_receipt(proposition, receipt, unit=capture.unit) != "support":
+                return None
+        except ValueError:
+            return None
+    return sorted(keys)
+
+
+def prepare_comparison_publication(state: DialogueState, ctx: EvidenceContext) -> dict | None:
+    """Select a live answer and the corrections covering every rejected assertion."""
+    args = {key: state.constraints.get(key) for key in ("left", "right")}
+    question = operand_id(ctx, args)
+    if (state.goal != "qa" or question is None or state.task_id != ctx.scope[1]
+            or state.version != ctx.version or state.progress.stopped or ctx.judgments is None
+            or any(issue.blocking for issue in state.issues) or ctx.pending_by_receipt):
+        return None
+    records = ctx.judgments.records
+    if {n.id: n for n in state.claims + state.evidence} != records:
+        return None
+    claims = [n for n in state.claims if n.version == state.version and isinstance(n.content, dict)
+              and n.content.get("kind") == "decimal_compare"]
+    if any(n.status in {"PENDING", "CONFLICT"} for n in claims):
+        return None
+    rejected = {n.id for n in claims if n.status == "REJECTED"}
+    corrections = {}
+    for node in sorted(claims, key=lambda n: n.id):
+        if (node.status == "VERIFIED" and node.content.get("goal_key") == "correction"
+                and node.content.get("corrects") in rejected):
+            corrections.setdefault(node.content["corrects"], node)
+    if corrections.keys() != rejected:
+        return None
+    fixes = list(corrections.values())
+    answers = [n for n in claims if n.status == "VERIFIED" and n.content.get("goal_key") == "answer"
+               and all(n.id in fix.dependency_ids for fix in fixes)]
+    if not answers:
+        return None
+    answer = min(answers, key=lambda n: n.id)
+    if (question not in answer.dependency_ids or question in ctx.graph.withdrawn
+            or question not in records or records[question].status != "VERIFIED"
+            or any(n.content.get(k) != v for n in [answer, *fixes] for k, v in args.items())
+            or any(f.content["op"] != answer.content["op"] for f in fixes)):
+        return None
+    basis = _comparison_basis(ctx, answer, fixes)
+    if not basis:
+        return None
+    correction_ids = sorted(node.id for node in fixes)
+    assertions = sorted(n.id for n in claims if n.content.get("assertion"))
+    message_id = record_id(ctx.scope, "publication", state.version, answer.id, correction_ids, basis, assertions)
+    relation = {"lt": "小于", "eq": "等于", "gt": "大于"}[answer.content["op"]]
+    prefix = "原来的判断需要纠正。" if fixes else ""
+    return {
+        "source": "delivery", "kind": "comparison_result", "task_id": state.task_id,
+        "version": state.version, "message_id": message_id, "target_id": answer.id,
+        "correction_ids": correction_ids, "evidence_ids": basis,
+        "text": f"{prefix}对齐小数点，从高位逐位比较。{args['left']}{relation}{args['right']}。",
+    }
 
 
 def correction_target(ctx: EvidenceContext, result: AgentResult) -> str:

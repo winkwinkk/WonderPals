@@ -10,7 +10,7 @@ from backend.shared.state import Claim, DialogueState, Evidence, Issue
 from .counterexamples import add_proof, challenge, review, start_question
 from .decimal_task import (
     comparison, correction, correction_target, ground_assertions, operand_id, prepare_equivalence_publication,
-    register_assertion, start_comparison,
+    prepare_comparison_publication, register_assertion, start_comparison,
 )
 from .evidence import (
     Capture, EvidenceContext, NoCandidateObservation, Scope, ToolObservation, TrustedReceipt,
@@ -316,7 +316,11 @@ def _update_work(state, ctx, current, cards, question):
             rejected = {node.id for node in state.claims if node.version == ctx.version and node.status == "REJECTED"}
             corrected_deliveries = {current[target].content["corrects"] for node in delivered
                                     for target in node.dependency_ids if _goal(current[target]) == "correction"}
-            if corrected_deliveries and rejected <= corrected_deliveries:
+            plain_answer = any(node.content.get("kind") == "comparison_result"
+                               and not node.content.get("correction_ids")
+                               and _goal(current[node.content["target_id"]]) == "answer"
+                               for node in delivered)
+            if (rejected and rejected <= corrected_deliveries) or (not rejected and plain_answer):
                 done.append("delivered")
     state.issues = sorted(work, key=lambda issue: issue.id)
     state.completed_subgoals = done
@@ -524,6 +528,13 @@ def plan_published_equivalence(snapshot: SessionSnapshot, context: EvidenceConte
     return _plan_published_message(snapshot, context, message_id, expected)
 
 
+def plan_published_comparison(snapshot: SessionSnapshot, context: EvidenceContext,
+                              message_id: str) -> UpdatePlan:
+    """Acknowledge only a committed, still-applicable comparison or correction."""
+    expected = prepare_comparison_publication(snapshot.state, context)
+    return _plan_published_message(snapshot, context, message_id, expected)
+
+
 def _plan_published_message(snapshot: SessionSnapshot, context: EvidenceContext,
                             message_id: str, expected: dict | None) -> UpdatePlan:
     state = snapshot.state
@@ -541,16 +552,19 @@ def _plan_published_message(snapshot: SessionSnapshot, context: EvidenceContext,
     if ctx.use_changeset:
         ctx.graph.begin_changes()
     delivery_id = record_id(ctx.scope, "delivery", state.version, message_id)
-    content = {key: expected[key] for key in ("kind", "message_id", "target_id", "review_id", "result_id")
+    content = {key: deepcopy(expected[key]) for key in ("kind", "message_id", "target_id", "review_id",
+                                                         "result_id", "correction_ids")
                if key in expected}
     reasons = {"counterexample_result": "Awaiting card proof", "calculation_result": "Awaiting calculation proof",
-               "equivalence_result": "Awaiting answer proof"}
+               "equivalence_result": "Awaiting answer proof", "comparison_result": "Awaiting answer proof"}
     ctx.graph.add(Evidence(id=delivery_id, version=state.version, source_type="delivery", source_id=message_id,
                            content={**content, "goal_key": "delivered"}, status="PENDING",
                            dependency_ids=[], evidence_ids=[],
                            reason=reasons[expected["kind"]]))
-    dependencies = (content["target_id"], content["review_id"]) if "review_id" in content else (content["target_id"],)
-    add_proof(ctx, delivery_id, "support", dependencies=dependencies)
+    dependencies = [content["target_id"], *content.get("correction_ids", [])]
+    if "review_id" in content:
+        dependencies.append(content["review_id"])
+    add_proof(ctx, delivery_id, "support", dependencies=dependencies, evidence=expected.get("evidence_ids", ()))
     reports = _refresh(updated, ctx, state, context)
     ctx.processed[message_id] = (fingerprint, "accepted")
     ctx.revision += 1

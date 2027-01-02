@@ -131,7 +131,8 @@ _LABELS = {
     "kind": {"decimal_compare", "decimal_equivalent", "decimal_operands", "decimal_equivalence_operands",
              "condition", "rule", "width", "perimeter", "area",
              "rectangle_metrics", "rectangle_from_perimeter", "same_perimeter_counterexample",
-             "same_perimeter_implies_same_area", "counterexample_result", "calculation_result", "equivalence_result"},
+             "same_perimeter_implies_same_area", "counterexample_result", "calculation_result", "equivalence_result",
+             "comparison_result"},
     "rule": {"trailing_zeros", "numeric_equivalence", "not_equivalent"},
     "op": {"lt", "eq", "gt"},
     "key": {"length", "width", "perimeter", "area"},
@@ -245,13 +246,14 @@ def _source(view: EvidenceReadView, record: Record, receipt_index: dict[str, Tru
                               event_type="USER_CONSTRAINT_CHANGED" if record.source_id in revisions
                               else "USER_INPUT"), None
     if (record.source_type == "delivery" and isinstance(record.content, dict)
-            and record.content.get("kind") in {"counterexample_result", "calculation_result", "equivalence_result"}):
+            and record.content.get("kind") in {"counterexample_result", "calculation_result", "equivalence_result",
+                                               "comparison_result"}):
         message_id = record.source_id
         saved = [message for message in view.snapshot.messages if message.get("message_id") == message_id]
         if (len(saved) != 1 or saved[0].get("source") != "delivery"
                 or type(saved[0].get("version")) is not int or saved[0]["version"] != record.version
                 or any(saved[0].get(key) != record.content.get(key)
-                       for key in ("kind", "message_id", "target_id", "review_id", "result_id"))
+                       for key in ("kind", "message_id", "target_id", "review_id", "result_id", "correction_ids"))
                 or context.processed.get(message_id) != (canonical_json(saved[0]), "accepted")
                 or record.id != record_id(context.scope, "delivery", record.version, message_id)):
             raise EvidenceUnavailable("Delivery is not backed by a committed message")
@@ -338,6 +340,8 @@ def _trace(view: EvidenceReadView, records: dict[str, Record], roots: list[str],
                 for field in ("message_id", "review_id", "result_id"):
                     if field in node.content:
                         content[field] = node.content[field]
+                if "correction_ids" in node.content:
+                    content["correction_ids"] = list(node.content["correction_ids"])
         output.append(EvidenceRecord(id=key, kind="claim" if isinstance(node, Claim) else "evidence",
             version=node.version, status=node.status, current_status=current_status,
             reason=node.reason if node.reason in _REASONS else node.status, invalidation_reason=invalidation,
