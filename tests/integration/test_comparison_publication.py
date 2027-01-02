@@ -1,4 +1,4 @@
-"""Real Engine, store and stdio MCP. Scripted model and test-only C publication wiring."""
+"""Real Engine, store and stdio MCP. Scripted model with automatic and isolated publication tests."""
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -59,34 +59,12 @@ class ComparisonPublicationTests(TestCase):
         snap, ctx, _ = self.service.store.read_pair(self.sid)
         return snap, ctx
 
-    def publish(self):
-        sessions = self.service.sessions
-        with self.service._lock:
-            snapshot = sessions.load(self.run)
-            scope = self.run, snapshot.state.task_id
-            ctx = sessions.load_context(scope)
-            message = prepare(snapshot.state, ctx)
-            self.assertIsNotNone(message)
-            mid = message["message_id"]
-            if not any(row.get("message_id") == mid for row in snapshot.messages):
-                self.assertEqual(acknowledge(snapshot, ctx, mid).disposition, "invalid")
-                snapshot.messages.append(message)
-                sessions.save(snapshot)
-            committed = sessions.load(self.run)
-            plan = acknowledge(committed, sessions.load_context(scope), mid)
-            self.assertEqual(plan.disposition, "accepted")
-            sessions.stage(plan)
-            committed.state = plan.next_state
-            committed.control_decision = evaluate(committed.state)
-            sessions.save(committed)
-        self.assertEqual(committed.control_decision.status, "COMPLETED")
-        return message
-
     def test_plain_delivery_trace_duplicate_and_no_extra_calls(self):
         for text, expected in (("比较1.500和1.5的大小。", "1.500等于1.5"), ("比较12和2的大小", "12大于2")):
             self.start(text)
-            self.assertEqual(self.step().state.completed_subgoals, ["answer"])
-            message = self.publish()
+            completed = self.step()
+            self.assertEqual(completed.state.completed_subgoals, ["answer", "delivered"])
+            message = completed.messages[-1]
             self.assertIn(expected, message["text"])
             snap, ctx = self.read()
             self.assertEqual(acknowledge(snap, ctx, message["message_id"]).disposition, "duplicate")
@@ -136,11 +114,16 @@ class ComparisonPublicationTests(TestCase):
         self.assertEqual(observed, [(["answer"], "CONTINUE")])
         self.assertTrue(any(n.status == "REJECTED" for n in first.state.claims))
         self.assertIsNone(prepare(first.state, self.read()[1]))
+        tools_before = len(self.service.tools.audit)
+        calls_before = len(self.model.calls)
         second = self.step()
+        self.assertEqual(len(self.service.tools.audit) - tools_before, 1)
+        self.assertEqual(self.model.calls[calls_before:], ["role_model", "role_model"])
         self.assertEqual(second.last_schedule.action, "CORRECT")
         self.assertNotIn("0.35大于0.4", str(second.messages))
-        self.assertIn("0.35小于0.4", second.messages[-1]["report"]["explanation"])
-        message = self.publish()
+        self.assertIn("0.35小于0.4", second.messages[-2]["report"]["explanation"])
+        self.assertEqual(second.control_decision.status, "COMPLETED")
+        message = second.messages[-1]
         self.assertEqual(len(message["correction_ids"]), 1)
         self.assertEqual(len(message["evidence_ids"]), 2)
         self.assertIn("0.35小于0.4", message["text"])
@@ -154,14 +137,12 @@ class ComparisonPublicationTests(TestCase):
 
     def test_new_assertion_retires_prior_delivery(self):
         self.start()
-        self.step()
-        old = self.publish()
+        old = self.step().messages[-1]
         self.send(self.case["text"])
         snap, ctx = self.read()
         self.assertNotIn("delivered", snap.state.completed_subgoals)
         self.assertEqual(acknowledge(snap, ctx, old["message_id"]).disposition, "invalid")
-        self.assertNotIn("delivered", self.step().state.completed_subgoals)
-        new = self.publish()
+        new = self.step().messages[-1]
         self.assertNotEqual(new["message_id"], old["message_id"])
         self.assert_trace(new)
         self.send("0.35=0.4。")
@@ -169,8 +150,8 @@ class ComparisonPublicationTests(TestCase):
         self.assertIsNone(prepare(snap.state, ctx))
         self.assertEqual(acknowledge(snap, ctx, new["message_id"]).disposition, "invalid")
         revised = self.step()
-        self.assertNotIn("delivered", revised.state.completed_subgoals)
-        final = self.publish()
+        self.assertEqual(revised.control_decision.status, "COMPLETED")
+        final = revised.messages[-1]
         self.assertEqual(len(final["correction_ids"]), 2)
         self.assert_trace(final)
 
@@ -198,21 +179,24 @@ class ComparisonPublicationTests(TestCase):
     def test_retry_each_save_boundary(self):
         for fail_on in (1, 2):
             self.start()
-            self.step()
             save = self.service.store.save_pair
             attempts = []
 
             def failing(session_id, snapshot, *args, **kwargs):
+                if not any(m.get("source") == "delivery" for m in snapshot.messages):
+                    return save(session_id, snapshot, *args, **kwargs)
                 attempts.append(snapshot)
                 if len(attempts) == fail_on:
                     raise SessionConflict("injected")
                 return save(session_id, snapshot, *args, **kwargs)
 
-            with patch.object(self.service.store, "save_pair", side_effect=failing), self.assertRaises(SessionConflict):
-                self.publish()
+            with patch.object(self.service.store, "save_pair", side_effect=failing):
+                self.assertEqual(self.client.post(self.path + "/step").status_code, 409)
+            calls = len(self.model.calls), len(self.service.tools.audit)
             snap, ctx = self.read()
             self.assertNotIn("delivered", snap.state.completed_subgoals)
             self.assertFalse(any(n.source_type == "delivery" for n in ctx.graph.nodes.values()))
             self.assertEqual(sum(m.get("source") == "delivery" for m in snap.messages), fail_on - 1)
-            self.publish()
+            self.assertEqual(self.step().control_decision.status, "COMPLETED")
+            self.assertEqual(calls, (len(self.model.calls), len(self.service.tools.audit)))
             self.assertEqual(sum(m.get("source") == "delivery" for m in self.read()[0].messages), 1)

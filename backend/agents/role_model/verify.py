@@ -338,18 +338,23 @@ def run_teaching(request: AgentRequest, trusted: TrustedReceipt, run_model: Call
         except Exception:
             diagnostics.append({"attempt": attempt, "stage": "model_execution", "source": "rejected"})
             raise
+        raw = response.get("final_response") if isinstance(response, Mapping) else None
+        detail = {"attempt": attempt}
+        if isinstance(raw, str):
+            detail["output_chars"] = len(raw)
         try:
             outcome = context.finish(response)
         except VerifyReportError as exc:
             semantic = exc.stage in SEMANTIC_STAGES
             recoverable = semantic or exc.retryable
-            diagnostics.append({"attempt": attempt, "stage": exc.stage, **exc.details,
+            diagnostics.append({**detail, "stage": exc.stage, **exc.details,
                                 "source": "model" if recoverable else "rejected"})
             if not recoverable:
                 raise
             system += "\n" + (RETRY_TEACHING_FACTS if semantic else RETRY_TEACHING_FORMAT)
         else:
-            diagnostics.append({"attempt": attempt, "stage": "accepted", "source": "model"})
+            diagnostics.append({**detail, "stage": "accepted", "source": "model",
+                                "markdown_fence": raw.strip().startswith("```")})
             return outcome
     diagnostics.append({"attempt": 2, "stage": "template_fallback", "source": "verified_steps"})
     return context.fallback()

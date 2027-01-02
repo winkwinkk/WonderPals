@@ -2,6 +2,21 @@
 import json
 import logging
 import sys
+from pathlib import Path
+
+
+def configure_launch(config, path=Path(__file__).resolve().parents[2] / "runs/dsh-launch.json"):
+    """Optional local Node launcher for SDK 0.3.0rc2."""
+    if not path.exists():
+        return
+    local = json.loads(path.read_text(encoding="utf-8-sig"))
+    node, cli = Path(local["node"]), Path(local["cli"])
+    if not all(p.is_absolute() and p.is_file() for p in (node, cli)):
+        raise ValueError("Expected absolute Node and CLI file paths")
+    # _launch_args bypasses the SDK's profile, patch and DSH_HOME setup.
+    config["env"]["DSH_HOME"] = config["dsh_home"]
+    patches = [arg for patch in config["patches"] for arg in ("--patch", patch)]
+    config["_launch_args"] = (str(node), str(cli), "--profile", config["profile"], *patches)
 
 
 def project_event(event: dict) -> dict | None:
@@ -36,6 +51,7 @@ def main():
         payload = json.load(sys.stdin)
         config = payload["config"]
         config["env"] = {"DSH_SYSTEM_PROMPT": payload["system"]}
+        configure_launch(config)
         with DeepSeekHarness(**config) as harness:
             result = harness.run(payload["user"], session_id=payload["session_id"])
         events = [p for e in result.events if (p := project_event(e)) is not None]

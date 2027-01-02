@@ -130,7 +130,9 @@ class CorrectionTeachingTests(TestCase):
             return reply("".join(json.loads(user)["verified_steps"]))
 
         result = run_teaching(self.request, self.trusted, success, diagnostics, allow_mock=True)
-        self.assertEqual(diagnostics, [{"attempt": 1, "stage": "accepted", "source": "model"}])
+        self.assertEqual(diagnostics, [{"attempt": 1, "stage": "accepted", "source": "model",
+                                        "output_chars": len(reply(result.report.explanation)["final_response"]),
+                                        "markdown_fence": False}])
         self.assertNotIn("comparison", result.report.explanation)
         self.assertNotIn("gt", result.report.explanation)
 

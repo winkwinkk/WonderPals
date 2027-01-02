@@ -49,28 +49,12 @@ class ScriptedModel:
                 "references": [], "pending_checks": [], "collaboration_request": None,
                 "business": None if self.omit_business else business,
                 "tool_result_ids": [] if self.omit_business else ["invented" if self.unknown_tool else receipt["tool_result_id"]]}
-        elif data["action"] == "VERIFY":
+        else:
             self.verify_inputs.append(data)
             return next(self.verify_replies, {
                 "final_response": json.dumps({"explanation": "".join(data["verified_steps"])}),
                 "events": [], "session_id": "scripted-model",
             })
-        else:
-            receipt = data["runtime_receipts"][0]
-            claim = data["proposition"]
-            if claim["kind"] == "decimal_compare":
-                fixed = {**claim, "op": {-1: "lt", 0: "eq", 1: "gt"}[receipt["result"]["comparison"]]}
-            elif claim["kind"] == "same_perimeter_counterexample":
-                fixed = {**claim, "expected": receipt["result"]["is_counterexample"]}
-            else:
-                fixed = {**claim, **receipt["result"]}
-            verdict = "correct" if claim == fixed else "incorrect"
-            output = {"action": data["action"], "version": data["version"], "target_id": data["target_id"],
-                "proposition": claim, "verdict": verdict,
-                "findings": [{"tool_result_id": receipt["tool_result_id"], "result": receipt["result"]}],
-                "tool_result_ids": [receipt["tool_result_id"]],
-                "references": [data["target_id"]], "explanation": "按同一条件独立检查。",
-                "corrected_proposition": fixed}
         return {"final_response": json.dumps(output, ensure_ascii=False), "events": [], "session_id": "scripted-model"}
 
 
@@ -336,7 +320,7 @@ class RuntimeBridgeTests(TestCase):
             self.assertTrue(diagnostics[-1]["markdown_fence"])
             self.assertNotIn(private_text, str(entry))
 
-    def test_verify_exhaustion_logs_stages_and_keeps_real_math_without_a_report(self):
+    def test_verify_exhaustion_uses_verified_steps_without_repeating_math(self):
         model = ScriptedModel(verify_replies=(
             {"events": []},
             {"final_response": '{"self_check":"请思考。"}', "events": []},
@@ -344,19 +328,21 @@ class RuntimeBridgeTests(TestCase):
         with harness(model) as (engine, store, _, runtime, _, tools):
             engine.submit_event("run1", incoming("比较0.58和0.6的大小。"))
             engine.submit_event("run1", incoming("0.58>0.6。", source="experiment"))
-            failed = engine.step("run1")
+            verified = engine.step("run1")
             self.assertEqual(model.calls, ["role_model", "role_model"])
             self.assertEqual(len(tools.audit), 1)
-            self.assertIn("REJECTED", [claim.status for claim in failed.state.claims])
+            self.assertIn("REJECTED", [claim.status for claim in verified.state.claims])
             ctx = store.read_pair("session1")[1]
             self.assertEqual(len(ctx.receipts), 1)
-            self.assertEqual((ctx.reports, ctx.results), ({}, {}))
+            self.assertEqual(len(ctx.reports), 1)
+            self.assertEqual(ctx.results, {})
             entry = verify_log(runtime)
-            self.assertEqual(entry["type"], "AGENT_ERROR")
-            self.assertIsNone(entry["payload"]["report"])
+            self.assertEqual(entry["type"], "AGENT_REPORT")
+            self.assertIn("0.58小于0.6", entry["payload"]["report"]["explanation"])
             diagnostics = entry["payload"]["verify_diagnostics"]
             self.assertEqual([(item["attempt"], item["stage"]) for item in diagnostics],
-                             [(1, "response_envelope"), (2, "teaching_schema")])
+                             [(1, "response_envelope"), (2, "teaching_schema"), (2, "template_fallback")])
+            self.assertEqual(diagnostics[-1]["source"], "verified_steps")
 
     def test_text_is_not_guessed_into_math_and_unknown_receipts_fail(self):
         for model, expected in ((ScriptedModel(omit_business=True), "report_only"),

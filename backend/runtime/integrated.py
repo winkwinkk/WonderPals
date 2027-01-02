@@ -1,5 +1,4 @@
 """Three-role structured routing over C's DSH adapter and real math MCP."""
-import json
 from collections.abc import Mapping
 from threading import Lock
 from uuid import uuid4
@@ -9,7 +8,7 @@ from backend.agents.clever import trusted as clever_trusted
 from backend.agents.clever.output import CleverOutputError, RETRY_FORMAT, response_text
 from backend.agents.mischief import execution as mischief
 from backend.agents.role_model import agent as role_model
-from backend.agents.role_model.verify import RETRY_TEACHING_FORMAT, VerifyReportError, prepare_verify
+from backend.agents.role_model.verify import VerifyReportError, run_teaching
 from backend.knowledge.evidence import TrustedReceipt, record_id
 from backend.shared.runtime import AgentResult, DialogueEvent, ToolResult
 from .model_input import project_current_conditions
@@ -116,7 +115,7 @@ class IntegratedRuntime:
         result.tool_result_ids = [r.tool_result_id for r in facts.receipts]
         result.collaboration_request = {"kind": "PEER_REVIEW", "message": card.collaboration_request}
 
-    def _verify_role_model(self, request, run_model, diagnostics):
+    def _teach_role_model(self, request, run_model, diagnostics):
         stage = "request_context"
         try:
             plan = role_model.plan_tool_call(request)
@@ -128,35 +127,10 @@ class IntegratedRuntime:
                 raise VerifyReportError(stage)
             trusted = TrustedReceipt(capture, receipt,
                 record_id(capture.scope, "receipt", capture.version, capture.call_id))
-            context = prepare_verify(request, trusted)
-        except Exception as exc:
-            diagnostics.append({"attempt": 0, "stage": exc.stage if isinstance(exc, VerifyReportError) else stage})
+        except Exception:
+            diagnostics.append({"attempt": 0, "stage": stage, "source": "rejected"})
             raise
-        if context.verdict == "needs_evidence":
-            diagnostics.append({"attempt": 0, "stage": "needs_evidence"})
-            return context.finish(None)
-
-        system, user = context.build_prompts()
-        for attempt in (1, 2):
-            try:
-                response = run_model(system, user, agent_id="role_model")
-            except Exception:
-                diagnostics.append({"attempt": attempt, "stage": "model_execution"})
-                raise
-            raw = response.get("final_response") if isinstance(response, Mapping) else None
-            detail = {"attempt": attempt}
-            if isinstance(raw, str):
-                detail["output_chars"] = len(raw)
-            try:
-                outcome = context.finish(response)
-            except VerifyReportError as exc:
-                diagnostics.append({**detail, "stage": exc.stage, **exc.details})
-                if attempt == 2 or not exc.retryable:
-                    raise
-                system += "\n" + RETRY_TEACHING_FORMAT
-            else:
-                diagnostics.append({**detail, "stage": "accepted", "markdown_fence": raw.strip().startswith("```")})
-                return outcome
+        return run_teaching(request, trusted, run_model, diagnostics)
 
     def _clever(self, request, result, run_model, diagnostics):
         name, arguments = clever.tool_plan(request)
@@ -208,7 +182,7 @@ class IntegratedRuntime:
             proposed_claims=[], references=[], tool_result_ids=[], collaboration_request=None, error=None)
         responses = []
         clever_diagnostics = [] if request.agent_id == "clever" else None
-        verify_diagnostics = [] if request.agent_id == "role_model" and request.action == "VERIFY" else None
+        verify_diagnostics = [] if request.agent_id == "role_model" else None
         mischief_diagnostics = [] if request.agent_id == "mischief" and request.action == "CHALLENGE" else None
         def run_model(system, user, *, agent_id):
             system, user = project_current_conditions(system, user, request)
@@ -222,21 +196,7 @@ class IntegratedRuntime:
             elif request.agent_id == "clever":
                 self._clever(request, result, run_model, clever_diagnostics)
             elif request.agent_id == "role_model":
-                if verify_diagnostics is not None:
-                    outcome = self._verify_role_model(request, run_model, verify_diagnostics)
-                else:
-                    plan = role_model.plan_tool_call(request)
-                    event, receipt = self._tool(request, plan.name, plan.arguments, plan.unit)
-                    capture = self.tools.capture(event)
-                    if capture is None:
-                        raise ValueError("Missing trusted tool capture")
-                    trusted = TrustedReceipt(capture, receipt,
-                        record_id(capture.scope, "receipt", capture.version, capture.call_id))
-                    system, user = role_model.build_prompts(request)
-                    data = json.loads(user)
-                    data["runtime_receipts"] = [receipt.model_dump(mode="json")]
-                    response = run_model(system, json.dumps(data, ensure_ascii=False), agent_id="role_model")
-                    outcome = role_model.parse_report(response["final_response"], request, [trusted])
+                outcome = self._teach_role_model(request, run_model, verify_diagnostics)
                 result.report = outcome.report.model_dump(mode="json", exclude={"self_check"})
                 result.disposition = outcome.disposition
                 if outcome.artifact is not None:

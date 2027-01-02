@@ -5,10 +5,10 @@ from uuid import uuid4
 from backend.knowledge.evidence_query import EvidenceReadView
 from backend.knowledge.state import (
     EvidenceStateUpdater, plan_published_counterexample, prepare_counterexample_publication,
-    plan_published_calculation, plan_published_equivalence,
+    plan_published_calculation, plan_published_comparison, plan_published_equivalence,
 )
 from backend.knowledge.rectangle_task import prepare_calculation_publication
-from backend.knowledge.decimal_task import prepare_equivalence_publication
+from backend.knowledge.decimal_task import prepare_comparison_publication, prepare_equivalence_publication
 from backend.orchestration.engine import Engine
 from backend.orchestration.termination import evaluate
 from backend.runtime.evidence_session import EvidenceSessionStore, EvidenceSessionAdapter, EvidenceUpdateRejected
@@ -104,6 +104,8 @@ class ApplicationService:
             prepare, publish = prepare_calculation_publication, plan_published_calculation
         elif state.goal == "qa" and state.constraints.get("problem_kind") == "decimal_equivalent":
             prepare, publish = prepare_equivalence_publication, plan_published_equivalence
+        elif state.goal == "qa" and {"left", "right"} <= state.constraints.keys():
+            prepare, publish = prepare_comparison_publication, plan_published_comparison
         else:
             return None
         message = prepare(state, context)
