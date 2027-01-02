@@ -1,6 +1,27 @@
 # B 分支联调交接 · 好榜样 Agent
 
-给成员 A、C。第一次联调先跑 T2，确认同卡独立复核，再跑 T3 的改题和 T4 的纠偏。当前 `b` 已验证角色适配、真实 Math MCP stdio 往返以及测试回执下的 EIEM 衔接。真实模型请求次数为 0，真实 DSH 端到端运行尚未完成。先看 [A 分支联调交接](A_HANDOFF.md)、[公共契约](backend/shared/)和 [Math MCP 使用说明](backend/math_mcp/README.md)。EIEM 内部维护见 [EIEM 开发与联调手册](docs/B_EIEM_Developer_Handbook.md)。
+给成员 A、C。下方首次联调记录保留当时的验证口径，最新接线见本节与 [B 总交接](B_HANDOFF.md)。另见 [A 分支联调交接](A_HANDOFF.md)、[公共契约](backend/shared/)、[Math MCP 使用说明](backend/math_mcp/README.md)和 [EIEM 开发手册](docs/B_EIEM_Developer_Handbook.md)。
+
+## B-12 可信教学
+
+[好榜样](backend/agents/role_model/verify.py) 的 `prepare_teaching(request, trusted)` 适用于 `VERIFY`、`CORRECT` 和限本角色原有过期计算的 `REVISE`。它验证请求、任务、版本、调用身份、参数、单位和工具契约。核验对照原命题，纠正要求回执反驳原命题，修订只用新版条件。历史题面保留在账本，修订教学提示只包含当前条件与可信步骤。纠正和修订的替代命题从回执生成。
+
+**C 接线建议**　在 [IntegratedRuntime](backend/runtime/integrated.py) 取得一次工具回执并建立 `TrustedReceipt` 后调用以下入口。保留现有的角色结果投影和计费逻辑。
+
+```python
+from backend.agents.role_model.verify import run_teaching
+
+diagnostics = []
+outcome = run_teaching(request, trusted, run_model, diagnostics)
+```
+
+`run_model(system, user, agent_id="role_model")` 返回带 `final_response` 的映射，正文只含 `explanation` 和可选的 `self_check`。最多两次生成共用原回执，运行层不要再叠加重试。将 `diagnostics` 一并写入脱敏日志，异常路径也需保存。按 `attempt`、`stage`、`source` 区分首次成功、重试、模板回退和拒绝。工具失败产生 `needs_evidence`，身份冲突、伪造结果或调用异常拒绝发布。格式或语义两次失败时，`template_fallback` 的来源为 `verified_steps`。
+
+**当前限制**　现有执行器对 `VERIFY` 使用 `prepare_verify` 和自身的有限重试。另两个动作仍发送完整报告请求，旧 `parse_report` 先严格核对结构与引用，再重建可信字段。无法确认的讲解和问题直接换为模板，未经核实的诊断和协作文本不透传。该路径没有模型回调，只在 Python 的 `backend.agents.role_model.agent` INFO 日志记录处理结果。切换至上面的入口后才能在这两个动作上使用教学重试与统一运行日志。
+
+A、C 可在完成来源检查后复用 [lesson_for(receipt, unit)](backend/agents/role_model/teaching.py) 的 `steps`、`question` 和 `accepts_teaching(explanation, self_check, verdict)`。这里的 `receipt` 为已核对身份的 `ToolResult`。此门槛只放行完整有序的步骤及受控问句，不能用它证明回执来源。学生界面展示讲解、问题和交付正文，保留结构化命题、调用编号及比较编码供审计。B 的保护不会自动覆盖其他角色的消息。
+
+[教学回归](tests/agents/test_correction_teaching.py) 使用模拟回执与脚本回复。[比较交付集成测试](tests/integration/test_comparison_publication.py) 使用脚本模型、真实 Python SDK stdio、本地会话和测试发布接线。B-12 未运行真实模型或 DSH 原生 MCP。
 
 ## 角色及模块
 
@@ -216,7 +237,7 @@ if outcome.disposition == "ready":
 
 4. EIEM 保留错误及其反证，建立正确答案和纠偏记录。错误观点 ID 能用于追溯，但不会进入通过核验的结论链。实测纠偏后 `answer` 成立、阻塞解除、A 仍为 `CONTINUE`。测试交付后为 `COMPLETED`。
 
-## 联调前需要决定
+## 首次联调时的待办记录
 
 ### C · 执行、会话和回执
 
@@ -231,7 +252,7 @@ if outcome.disposition == "ready":
 - 与 C、B 确认 `needs_evidence`、`refuted`、`report_only` 如何投递，如何区分正常等待、需要重试和执行失败，以及是否消耗停滞预算。同一次工具事件可能已推动 EIEM 产生新待办，随后应按最新状态重新调度。
 - 确认 T2 的独立复核和交付均对应同一张卡，T3 核验对应当前版结果，T4 纠正和交付都使用有效证明。约定真实面向学生的交付信号，再验证 `COMPLETED`。保留 `plan_fixture_delivery` 作为测试专用边界。
 
-## 复现及验收记录
+## 首次复现及验收记录
 
 在仓库根目录使用项目虚拟环境。已验证 Python 3.13.2、MCP SDK 1.30.0、Pydantic 2.14.4。依赖安装方式见 [Math MCP README](backend/math_mcp/README.md)。实验文件需使用新输出路径，程序会保留既有数据。
 

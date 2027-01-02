@@ -1,6 +1,6 @@
 # B 分支联调交接 · 知识、证据与好榜样
 
-给成员 A、C。五个 Math MCP 工具已通过官方 Python MCP SDK 的 stdio 验证。T2 联调使用真实 ChatECNU 与 Python MCP SDK，已完成同卡独立复核和发布。T3 改题预演使用脚本模型和真实 stdio，已验证新版计算、复核和交付。小数等值与已知长宽两个入口使用测试角色适配器、脚本模型和真实 stdio 验证。两个新增题型的生产角色及交付接线、T3 生产 `/step` 交付、DSH 原生 MCP 和三案两策略正式实验仍待验收。
+给成员 A、C。五个 Math MCP 工具均已通过 Python SDK stdio 验证。应用服务已接入 T2、T3、小数等值和已知长宽的发布流程。普通小数比较和纠偏已具备 B 的发布接口，生产 `/step` 仍需 C 接线。B-12 使用脚本模型、本地真实 MCP 和测试交付接线，未执行真实模型、DSH 原生 MCP 或正式双策略实验。
 
 详细资料见 [EIEM 开发手册](docs/B_EIEM_Developer_Handbook.md)、[好榜样角色接入](B_ROLE_MODEL_HANDOFF.md)、[证据查询 API](docs/B_Evidence_Query_API.md)、[B-10 联调准备](docs/B_Final_Integration_Readiness.md)和 [A 分支交接](A_HANDOFF.md)。
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | B1 好榜样 | `VERIFY`、`CORRECT`、有限 `REVISE`，报告校验及业务产物投影。已完成独立 `VERIFY` 和 T2 真实模型联调。 | 新题型和 T3 用生产执行器完成端到端验收。 |
 | B2 状态与证据 | 事件归约、公开状态和内部账本、图及版本追溯、无候选登记、离线状态夹具。 | 部署端请求登记及账本与会话快照原子保存。 |
-| B3 纠偏与改题 | 同版证据、失效传播、备用论证、冲突、T3/T4 回放，以及 T3 改题后的可信交付接口。 | 将 T3 交付接入生产 `/step`，验证真实改题与纠偏轨迹。 |
+| B3 纠偏与改题 | 同版证据、失效传播、备用论证、冲突、T3/T4 回放和可信交付接口。 | 将普通比较和纠偏接入生产 `/step`，验收真实轨迹。 |
 | B4 数学工具 | 五个纯函数与完整参数、边界、数学测试。 | 在真实角色调用中确认工具权限、精确入参与适用单位。 |
 | B5 Math MCP | 一个 FastMCP stdio Server，含结构化结果与真实 SDK 直连测试。 | 配置 C 的 DSH 工具链并采集真实调用身份。 |
 | B6 证据查询 | 只读服务和路由，支持历史、依赖、支持和反证。当前应用可读配对的会话和账本。 | 前端展示及部署端会话授权验收。 |
@@ -93,20 +93,31 @@ if kind in {"decimal_equivalent", "rectangle_metrics"}:
             result.artifact = {key: receipt.result[key] for key in ("length", "width", "perimeter", "area")}
 ```
 
-当前 [生产机灵鬼](backend/agents/clever/structured.py) 仍将 `qa` 路由到 `compare_decimal`，将 `solve` 路由到 `rectangle_from_perimeter` 并读取 `perimeter`。在两个新增题型上，旧路由分别产生不匹配的比较产物和缺少 `perimeter` 的运行错误。两个题面已经可以提交，生产 `/step` 仍需接线。好榜样已有 `rectangle_metrics` 的选工具和 `review` 投影能力。
+当前 [机灵鬼](backend/agents/clever/trusted.py) 已接入这两种题型，见[生产路径回归](tests/integration/test_clever_production.py)。脚本模型只提供教学文字，数学结果来自真实 stdio。
 
 **交付。** [现有应用服务](backend/api/service.py) 的 `/step` 已为 T2 实现先保存消息、再登记交付。C 可沿用该事务边界，按题型选择对应接口。
 
 | 流程 | 生成待发布消息 | 确认已保存的消息 |
 | --- | --- | --- |
 | 小数等值 | `backend.knowledge.decimal_task.prepare_equivalence_publication(state, context)` | `backend.knowledge.state.plan_published_equivalence(snapshot, context, message_id)` |
+| 普通比较和小数纠偏 | `backend.knowledge.decimal_task.prepare_comparison_publication(state, context)` | `backend.knowledge.state.plan_published_comparison(snapshot, context, message_id)` |
 | 已知长宽与 T3 | `backend.knowledge.rectangle_task.prepare_calculation_publication(state, context)` | `backend.knowledge.state.plan_published_calculation(snapshot, context, message_id)` |
 
-1. 在 `/step` 已有的会话锁和保存事务内，读取同一 `run_id`、`task_id`、当前版本的快照和账本。调用相应的 `prepare`，返回 `None` 时继续现有调度。小数消息为 `equivalence_result`，长方形消息为 `calculation_result`，后者含当前计算和独立复核的 ID。
+1. 在 `/step` 已有的会话锁和保存事务内，读取同一 `run_id`、`task_id`、当前版本的快照和账本。调用相应的 `prepare`，返回 `None` 时继续现有调度。比较消息为 `comparison_result`，等值消息为 `equivalence_result`，长方形消息为 `calculation_result`。
 2. 仅当消息 ID 尚未保存时追加到 `snapshot.messages`，调用 `sessions.save(snapshot)`。保存成功后重新读取配对的快照和账本，向相应的 `plan_published_*` 传入刚保存的 `message_id`。保存失败、已升版或证明失效时，交付不能成立。
-3. 在计划被接受时执行 `sessions.stage(plan)`，将 `plan.next_state` 和 `evaluate(plan.next_state)` 连同账本保存。保留已有的完成后短路逻辑和重复消息去重。T3 由 A、C 在首次有效 `v1 calculation` 保存后、旧版发布前注入改题，随后对 `v2` 计算与复核发布。`prepare_calculation_publication` 已覆盖 T3，生产 `/step` 尚未调用它。
+3. 仅对 `accepted` 执行 `sessions.stage(plan)`，将 `plan.next_state` 和 `evaluate(plan.next_state)` 连同账本保存。保存冲突时重新加载配对快照，用同一消息 ID 恢复。T3 在首次有效计算后、旧版发布前改题，再发布新版结果。
 
-[入口集成测试](tests/integration/test_math_entry_points.py) 用测试适配器执行机灵鬼的选工具和产物映射，使用脚本模型、真实 stdio、实际 Engine、EIEM、证据 API 及会话存储，再以测试接线复用发布事务。测试覆盖换数、单位、独立复核、非法题面和错误产物拦截，两个新增题型均可达到 `COMPLETED`。复现命令为 `python -m unittest tests.integration.test_math_entry_points -v`。生产执行器和真实模型的完整验收仍待 C 接线后完成。
+[入口集成测试](tests/integration/test_math_entry_points.py) 覆盖换数、单位、独立复核、非法题面和错误产物拦截。复现命令为 `python -m unittest tests.integration.test_math_entry_points -v`。
+
+### B-12 小数比较和纠偏
+
+C 在 [应用服务](backend/api/service.py) 的 `_publish_counterexample` 中保留等值分支，紧接着为 `state.goal == "qa"` 选择上表的比较接口。准备函数还会检查当前题目确实是比较任务。确认函数只接受从可信存储重新加载的快照。它本身没有数据库访问权限，调用方必须保证读回，不能传刚追加消息的内存副本。
+
+普通比较发布当前 `answer`。有被拒绝的观点时，每个观点都必须有已核验的纠正，全部指向同一个正确答案。消息包含 `task_id`、`version`、`message_id`、`target_id`、`correction_ids`、`evidence_ids` 和可读正文。重提观点会撤销旧交付的适用性，历史消息保留。用 `GET /sessions/{id}/evidence?evidence_id={交付证据ID}` 追溯答案、纠正和工具调用。交付证据的 `source.id` 对应消息 ID，纠正的 `content.corrects` 可用作另一次查询的 `claim_id`，被拒绝的观点不进入有效证明。
+
+A 的 [runner](experiments/runner.py) 在首份符合条件的比较产物归约后触发 [Engine](backend/orchestration/engine.py) 的检查点，干预先于该轮终止判断。建议在 `eligible` 中再限定当前结果对应的 `decimal_compare` 与 `goal_key=answer`。直接跑 Engine 不会执行 API 发布。正式运行需在检查点处理完且步骤保存后、记录最终快照前调用同一发布事务。若实验仍等待干预，应阻止发布并记录原因。普通群聊无需等待实验事件。
+
+[联调测试](tests/integration/test_comparison_publication.py) 使用实际 Engine、会话保存、证据查询和本地 stdio，测试代码负责安装检查点和调用上述发布接口。执行 `python -m unittest tests.integration.test_comparison_publication tests.agents.test_correction_teaching -v`。另见[好榜样教学接线](B_ROLE_MODEL_HANDOFF.md#b-12-可信教学)。
 
 ## EIEM 接入与事务边界
 
@@ -179,6 +190,6 @@ GET /sessions/{session_id}/evidence?version=1&claim_id={claim_id}
 | 请求登记与双向投递 | B 支持两种到达顺序。当前应用按请求提交工具事件和结果，回执通过配对账本和证据 API 查询。 |
 | 快照及账本 | 当前应用的 `EvidenceSessionStore` 配对保存和读取。部署端仍需验证会话授权及持久化。 |
 | 好榜样无产物 | `needs_evidence`、`refuted`、`report_only` 使用明确的结果状态。待联调不同等待及恢复场景。 |
-| 机灵鬼产物 | 现有执行器提供 T3/T4 的结构化路由。新增小数等值与已知长宽需按上节接线。 |
+| 机灵鬼产物 | 四类解题路由已接入。教学文字仍需 C 复用可信步骤校验。 |
 | 等待及恢复 | 无候选时可能进入 `PAUSED`，接受适用外部回执后可恢复。A 确认等待中的自动推进及恢复条件。 |
-| 用户交付 | T2 `/step` 已接线。新增两个题型及 T3 的生产 `/step` 待 C 接入。 |
+| 用户交付 | T2、T3、等值与已知长宽已接线。普通比较与纠偏待 C 接入。 |
