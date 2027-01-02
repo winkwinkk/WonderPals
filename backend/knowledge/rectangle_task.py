@@ -8,19 +8,27 @@ from backend.shared.state import Claim, DialogueState, Evidence
 
 from .counterexamples import _claim, _owned_receipts, _track_missing_receipts, add_proof
 from .evidence import ConditionRevision, EvidenceContext, RevisionAudit, affected_region, record_id
-from .math_claims import FROM_PERIMETER, match_receipt, parse_proposition
+from .math_claims import FROM_PERIMETER, METRICS, match_receipt, parse_proposition
 
 
 _START = re.compile(r"长方形长([1-9][0-9]*)[，,]周长([1-9][0-9]*)[，,]求面积[。.]?")
+_UNIT = r"(毫米|厘米|分米|米|mm|cm|dm|m)"
+_UNIT_NAMES = {"mm": "毫米", "cm": "厘米", "dm": "分米", "m": "米"}
+_METRICS_QUESTION = re.compile(
+    rf"(?:长方形的?\s*)?长\s*(?:为|是)?\s*([1-9][0-9]*)\s*{_UNIT}?\s*[，,、]\s*"
+    rf"宽\s*(?:为|是)?\s*([1-9][0-9]*)\s*{_UNIT}?\s*[，,、]\s*"
+    r"(?:(?:求|计算|算一算)\s*)?(?:它的\s*)?周长\s*[和与及、]\s*面积\s*(?:是多少)?\s*[。.?？]?"
+)
 _PART = re.compile(r"(周长|长)(改为|仍为)([1-9][0-9]*)")
 _RULES = {"width": (FROM_PERIMETER.id, "width = perimeter // 2 - length"),
           "area": ("rect.area@1", "area = length * width")}
+_METRICS_RULES = {"perimeter": (METRICS.id, "perimeter = 2 * (length + width)"), "area": _RULES["area"]}
 
 
-def _condition(ctx: EvidenceContext, key: str, value: int, event_id: str) -> None:
+def _condition(ctx: EvidenceContext, key: str, value: int, event_id: str, *, unit: str | None = None) -> None:
     old = ctx.conditions.get(key)
     revision = ConditionRevision(record_id(ctx.scope, "condition", key, event_id), key, value,
-                                  ctx.version, event_id, supersedes=old.id if old else None)
+                                  ctx.version, event_id, unit=unit, supersedes=old.id if old else None)
     ctx.conditions[key] = ctx.condition_history[revision.id] = revision
 
 
@@ -29,11 +37,15 @@ def _project_inputs(ctx: EvidenceContext) -> None:
         rid = (revision.id if revision.version == ctx.version
                else record_id(ctx.scope, "condition-view", revision.id, ctx.version))
         ctx.condition_nodes[key] = rid
+        content = {"kind": "condition", "key": key, "value": revision.value,
+                   "revision_id": revision.id, "introduced_version": revision.version}
+        if revision.unit is not None:
+            content["unit"] = revision.unit
         ctx.graph.add(Evidence(id=rid, version=ctx.version, source_type="student",
-                               source_id=revision.source_event_id, content={"kind": "condition", "key": key,
-                               "value": revision.value, "revision_id": revision.id, "introduced_version": revision.version},
+                               source_id=revision.source_event_id, content=content,
                                dependency_ids=[], evidence_ids=[], status="VERIFIED", reason="Applicable task premise"))
-    for key, (rule, formula) in _RULES.items():
+    rules = _METRICS_RULES if "width" in ctx.conditions else _RULES
+    for key, (rule, formula) in rules.items():
         rid = ctx.rule_nodes[key] = record_id(ctx.scope, "rule-view", rule, ctx.version)
         ctx.graph.add(Evidence(id=rid, version=ctx.version, source_type="rule", source_id=rule,
                                content={"kind": "rule", "formula": formula}, dependency_ids=[], evidence_ids=[],
@@ -41,21 +53,38 @@ def _project_inputs(ctx: EvidenceContext) -> None:
 
 
 def start_solve(state: DialogueState, ctx: EvidenceContext, event_id: str, text: str) -> bool:
-    match = _START.fullmatch(text.strip())
-    if not match or ctx.conditions:
+    if ctx.conditions:
         return False
-    for key, value in zip(("length", "perimeter"), match.groups(), strict=True):
-        _condition(ctx, key, int(value), event_id)
+    question = text.strip()
+    match = _START.fullmatch(question)
+    unit = None
+    if match:
+        measurements = {"length": int(match[1]), "perimeter": int(match[2])}
+    else:
+        match = _METRICS_QUESTION.fullmatch(question)
+        if not match:
+            return False
+        length_unit, width_unit = (_UNIT_NAMES.get(x, x) for x in (match[2], match[4]))
+        if length_unit and width_unit and length_unit != width_unit:
+            raise ValueError("Rectangle sides must use the same unit")
+        unit = length_unit or width_unit
+        measurements = {"length": int(match[1]), "width": int(match[3])}
+        state.constraints["problem_kind"] = "rectangle_metrics"
+        if unit is not None:
+            state.constraints["unit"] = unit
+    for key, value in measurements.items():
+        _condition(ctx, key, value, event_id, unit=unit)
     _project_inputs(ctx)
     ctx.aliases["question"] = record_id(ctx.scope, "question", event_id)
     state.goal = "solve"
-    state.constraints.update(length=int(match[1]), perimeter=int(match[2]), problem_text=text)
+    state.constraints.update(measurements, problem_text=text)
     return True
 
 
 def revise(state: DialogueState, ctx: EvidenceContext, event: DialogueEvent) -> str | None:
     text = event.payload.get("text")
-    if state.goal != "solve" or event.source not in {"student", "experiment"} or not isinstance(text, str):
+    if (state.goal != "solve" or "perimeter" not in ctx.conditions
+            or event.source not in {"student", "experiment"} or not isinstance(text, str)):
         raise ValueError("Expected a bounded rectangle condition change")
     if event.source == "experiment" and event.payload.get("injected") is not True:
         raise ValueError("Experiment change must be explicitly marked")
@@ -103,14 +132,17 @@ def revise(state: DialogueState, ctx: EvidenceContext, event: DialogueEvent) -> 
 
 
 def calculation(ctx: EvidenceContext, result: AgentResult) -> None:
+    if set(result.artifact) != {"length", "perimeter", "width", "area"}:
+        raise ValueError("Expected length, perimeter, width and area")
+    if "width" in ctx.conditions:
+        _calculation_from_sides(ctx, result)
+        return
     req = ctx.requests[result.request_id]
     if (not {"length", "perimeter"} <= ctx.conditions.keys() or not _RULES.keys() <= ctx.rule_nodes.keys()
             or req.action not in {"EXPLAIN", "REVISE", "CORRECT"}
             or (req.action == "EXPLAIN" and req.target_id != ctx.aliases.get("question"))
             or (req.action == "REVISE" and req.target_id != ctx.revision_target)):
         raise ValueError("Calculation request does not match the current task")
-    if set(result.artifact) != {"length", "perimeter", "width", "area"}:
-        raise ValueError("Expected length, perimeter, width and area")
     data = {"kind": "rectangle_from_perimeter", **result.artifact}
     proposition = parse_proposition(data)
     if any(ctx.conditions[key].value != data[key] for key in ("length", "perimeter")):
@@ -145,6 +177,44 @@ def calculation(ctx: EvidenceContext, result: AgentResult) -> None:
             add_proof(ctx, root, "refute", conditions=condition_ids, evidence=(entry.evidence_id,))
 
 
+def _calculation_from_sides(ctx: EvidenceContext, result: AgentResult) -> None:
+    request = ctx.requests[result.request_id]
+    sides = ("length", "width")
+    data = {"kind": "rectangle_metrics", **result.artifact}
+    unit = ctx.conditions["length"].unit
+    if unit is not None:
+        data["unit"] = unit
+    proposition = parse_proposition(data)
+    if ((request.agent_id, request.action, request.target_id) != ("clever", "EXPLAIN", ctx.aliases.get("question"))
+            or any(ctx.conditions[side].value != data[side] for side in sides)):
+        raise ValueError("Calculation must match the current length and width")
+    root = _claim(ctx, result, {**data, "goal_key": "calculation"})
+    premises = tuple(ctx.condition_nodes[key] for key in sides)
+    measurements = {}
+    for key in ("perimeter", "area"):
+        rid = measurements[key] = record_id(ctx.scope, key, result.version, result.result_id)
+        content = {"kind": key, "value": data[key]}
+        if unit is not None:
+            content["unit"] = unit
+        ctx.graph.add(Claim(id=rid, version=result.version, source_type=result.agent_id, source_id=result.result_id,
+                            content=content, dependency_ids=[], evidence_ids=[], status="PENDING",
+                            reason="Awaiting matching tool evidence"))
+    _track_missing_receipts(ctx, result)
+    for entry in _owned_receipts(ctx, result):
+        relation = match_receipt(proposition, entry.receipt, unit=entry.capture.unit)
+        if relation is None:
+            continue
+        for key, rid in measurements.items():
+            polarity = "support" if entry.receipt.result[key] == data[key] else "refute"
+            add_proof(ctx, rid, polarity,
+                      dependencies=(ctx.rule_nodes[key],), conditions=premises,
+                      evidence=(entry.evidence_id,), rule=_METRICS_RULES[key][0])
+        if relation == "support":
+            add_proof(ctx, root, "support", dependencies=measurements.values())
+        else:
+            add_proof(ctx, root, "refute", conditions=premises, evidence=(entry.evidence_id,))
+
+
 def check_calculation(ctx: EvidenceContext, result: AgentResult, current: dict) -> None:
     req = ctx.requests[result.request_id]
     alias = result.artifact.get("target_id")
@@ -175,10 +245,12 @@ def prepare_calculation_publication(state: DialogueState, ctx: EvidenceContext) 
             or state.progress.stopped or any(issue.blocking for issue in state.issues) or ctx.judgments is None):
         return None
     current = ctx.judgments.records
+    from_sides = state.constraints.get("problem_kind") == "rectangle_metrics"
+    tool_name = METRICS.tool_name if from_sides else FROM_PERIMETER.tool_name
     receipts = {
         entry.evidence_id: entry for entry in ctx.receipts.values()
         if entry.capture.scope == ctx.scope and entry.capture.version == state.version
-        and entry.capture.mode == "mcp_stdio" and entry.receipt.tool_name == FROM_PERIMETER.tool_name
+        and entry.capture.mode == "mcp_stdio" and entry.receipt.tool_name == tool_name
     }
     for review in sorted(current.values(), key=lambda record: record.id):
         if (review.version != state.version or review.status != "VERIFIED" or review.source_type != "role_model"
@@ -210,14 +282,23 @@ def prepare_calculation_publication(state: DialogueState, ctx: EvidenceContext) 
                    and entry.receipt.result == checked.receipt.result for entry in calculation_receipts):
             continue
         result = checked.receipt.result
+        if from_sides:
+            unit = checked.capture.unit or ""
+            area_unit = f"平方{unit}" if unit else ""
+            text = (
+                f"长 {result['length']}{unit}，宽 {result['width']}{unit}。"
+                f"长加宽后乘以 2，周长是 {result['perimeter']}{unit}；"
+                f"长乘以宽，面积是 {result['area']}{area_unit}。"
+            )
+        else:
+            text = (
+                f"长方形的长是 {result['length']}，周长是 {result['perimeter']}。"
+                f"用周长的一半减去长，得到宽 {result['width']}；长乘以宽，得到面积 {result['area']}。"
+            )
         return {
             "source": "delivery", "kind": "calculation_result", "version": state.version,
             "message_id": record_id(ctx.scope, "publication", state.version, target.id, review.id),
             "target_id": target.id, "review_id": review.id, "result_id": target.source_id,
-            "text": (
-                f"长方形的长是 {result['length']}，周长是 {result['perimeter']}。"
-                f"用周长的一半减去长，得到宽 {result['width']}；长乘以宽，得到面积 {result['area']}。"
-                "好榜样已按本次题设独立核验。"
-            ),
+            "text": text + "好榜样已按本次题设独立核验。",
         }
     return None

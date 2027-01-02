@@ -128,14 +128,16 @@ _TOOLS = {
     "verify_same_perimeter_counterexample",
 }
 _LABELS = {
-    "kind": {"decimal_compare", "decimal_equivalent", "decimal_operands", "condition", "rule", "width", "area",
+    "kind": {"decimal_compare", "decimal_equivalent", "decimal_operands", "decimal_equivalence_operands",
+             "condition", "rule", "width", "perimeter", "area",
              "rectangle_metrics", "rectangle_from_perimeter", "same_perimeter_counterexample",
-             "same_perimeter_implies_same_area", "counterexample_result", "calculation_result"},
+             "same_perimeter_implies_same_area", "counterexample_result", "calculation_result", "equivalence_result"},
     "rule": {"trailing_zeros", "numeric_equivalence", "not_equivalent"},
     "op": {"lt", "eq", "gt"},
     "key": {"length", "width", "perimeter", "area"},
     "goal_key": {"valid_pair", "peer_review", "calculation", "checked", "answer", "correction", "delivered"},
-    "formula": {"width = perimeter // 2 - length", "area = length * width"},
+    "formula": {"width = perimeter // 2 - length", "area = length * width", "perimeter = 2 * (length + width)"},
+    "unit": {"毫米", "厘米", "分米", "米"},
     "reason": {"perimeter_mismatch", "equal_area", "different_areas"},
 }
 _REASONS = {
@@ -144,6 +146,7 @@ _REASONS = {
     "Awaiting a counterexample", "Awaiting matching tool evidence", "Current decimal operands",
     "Awaiting comparison evidence", "Awaiting a scoped comparison receipt", "Applicable task premise",
     "Applicable integer rectangle rule", "Validated tool receipt", "Awaiting card proof", "Awaiting calculation proof",
+    "Awaiting answer proof",
 }
 
 
@@ -242,7 +245,7 @@ def _source(view: EvidenceReadView, record: Record, receipt_index: dict[str, Tru
                               event_type="USER_CONSTRAINT_CHANGED" if record.source_id in revisions
                               else "USER_INPUT"), None
     if (record.source_type == "delivery" and isinstance(record.content, dict)
-            and record.content.get("kind") in {"counterexample_result", "calculation_result"}):
+            and record.content.get("kind") in {"counterexample_result", "calculation_result", "equivalence_result"}):
         message_id = record.source_id
         saved = [message for message in view.snapshot.messages if message.get("message_id") == message_id]
         if (len(saved) != 1 or saved[0].get("source") != "delivery"
@@ -333,7 +336,8 @@ def _trace(view: EvidenceReadView, records: dict[str, Record], roots: list[str],
                     content[field] = ref
             if source.type == "delivery" and source.event_id is not None:
                 for field in ("message_id", "review_id", "result_id"):
-                    content[field] = node.content[field]
+                    if field in node.content:
+                        content[field] = node.content[field]
         output.append(EvidenceRecord(id=key, kind="claim" if isinstance(node, Claim) else "evidence",
             version=node.version, status=node.status, current_status=current_status,
             reason=node.reason if node.reason in _REASONS else node.status, invalidation_reason=invalidation,

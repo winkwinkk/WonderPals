@@ -7,10 +7,16 @@ from backend.shared.state import Claim, DialogueState, Evidence
 
 from .counterexamples import _claim, _owned_receipts, _track_missing_receipts, add_proof
 from .evidence import EvidenceContext, TrustedReceipt, record_id
-from .math_claims import COMPARE, match_receipt, parse_proposition
+from .math_claims import COMPARE, EQUIVALENT, match_receipt, parse_proposition
 
 _NUMBER = r"[0-9]+(?:\.[0-9]+)?"
 _QUESTION = re.compile(rf"比较\s*({_NUMBER})\s*和\s*({_NUMBER})\s*的大小[。.]?")
+_EQUIVALENCE_QUESTIONS = (
+    re.compile(rf"为什么\s*({_NUMBER})\s*(?:等于|[=＝])\s*({_NUMBER})\s*[？?。.]?"),
+    re.compile(rf"(?:判断\s*)?({_NUMBER})\s*(?:和|与)\s*({_NUMBER})\s*"
+               r"(?:(?:是否|是不是)\s*相等|相等吗)\s*[？?。.]?"),
+    re.compile(rf"({_NUMBER})\s*等于\s*({_NUMBER})\s*吗\s*[？?。.]?"),
+)
 _ASSERTION = re.compile(
     rf"(?:[0-9]+\s*[<>＝=＜＞]\s*[0-9]+\s*[，,]\s*所以\s*)?"
     rf"({_NUMBER})\s*([<>＝=＜＞])\s*({_NUMBER})\s*[。.]?"
@@ -21,25 +27,38 @@ _FIELDS = ("kind", "left", "right", "op")
 
 
 def start_comparison(state: DialogueState, ctx: EvidenceContext, event_id: str, text: str) -> bool:
-    match = _QUESTION.fullmatch(text.strip())
-    if not match or ctx.aliases:
+    if ctx.aliases:
+        return False
+    question_text = text.strip()
+    match = _QUESTION.fullmatch(question_text)
+    kind = "decimal_operands"
+    if not match:
+        for pattern in _EQUIVALENCE_QUESTIONS:
+            match = pattern.fullmatch(question_text)
+            if match:
+                kind = "decimal_equivalence_operands"
+                break
+    if not match:
         return False
     left, right = match.groups()
     question = record_id(ctx.scope, "decimal-operands", event_id)
     ctx.aliases["question"] = question
     ctx.graph.add(Evidence(id=question, version=ctx.version, source_type="student", source_id=event_id,
-                           content={"kind": "decimal_operands", "left": left, "right": right},
+                           content={"kind": kind, "left": left, "right": right},
                            status="VERIFIED", reason="Current decimal operands", dependency_ids=[], evidence_ids=[]))
     state.goal = "qa"
     state.constraints.update(left=left, right=right, problem_text=text)
+    if kind == "decimal_equivalence_operands":
+        state.constraints["problem_kind"] = "decimal_equivalent"
     return True
 
 
-def operand_id(ctx: EvidenceContext, arguments: dict) -> str | None:
+def operand_id(ctx: EvidenceContext, arguments: dict, tool_name: str = COMPARE.tool_name) -> str | None:
     key = ctx.aliases.get("question")
     question = ctx.graph.nodes.get(key)
+    kind = "decimal_equivalence_operands" if tool_name == EQUIVALENT.tool_name else "decimal_operands"
     if (question is not None and question.version == ctx.version and isinstance(question.content, dict)
-            and question.content.get("kind") == "decimal_operands"
+            and question.content.get("kind") == kind
             and all(arguments.get(side) == question.content[side] for side in ("left", "right"))):
         return key
     return None
@@ -102,17 +121,54 @@ def ground_assertions(ctx: EvidenceContext) -> None:
 
 def comparison(ctx: EvidenceContext, result: AgentResult) -> None:
     request = ctx.requests[result.request_id]
-    proposition, operands = _require_comparison(ctx, result.artifact)
-    if (request.agent_id, request.action, request.target_id) != ("clever", "EXPLAIN", operands):
+    proposition = parse_proposition(result.artifact)
+    rule = proposition.rule
+    if rule not in {COMPARE, EQUIVALENT} or (rule == EQUIVALENT and "rule" not in proposition.expected):
+        raise ValueError("Expected a supported decimal answer with its equivalence rule")
+    operands = operand_id(ctx, proposition.arguments, rule.tool_name)
+    if operands is None or (request.agent_id, request.action, request.target_id) != ("clever", "EXPLAIN", operands):
         raise ValueError("Comparison must belong to the active question")
     claim = _claim(ctx, result, {**result.artifact, "goal_key": "answer"})
     _track_missing_receipts(ctx, result)
     for entry in _owned_receipts(ctx, result):
         relation = match_receipt(proposition, entry.receipt, unit=entry.capture.unit)
         if relation is not None:
-            add_proof(ctx, claim, relation, conditions=(operands,), evidence=(entry.evidence_id,), rule=COMPARE.id)
-            if relation == "refute":
+            add_proof(ctx, claim, relation, conditions=(operands,), evidence=(entry.evidence_id,), rule=rule.id)
+            if relation == "refute" and rule == COMPARE:
                 _publish_math_answer(ctx, operands, entry)
+
+
+def prepare_equivalence_publication(state: DialogueState, ctx: EvidenceContext) -> dict | None:
+    if (state.goal != "qa" or state.constraints.get("problem_kind") != "decimal_equivalent"
+            or state.task_id != ctx.scope[1] or state.version != ctx.version or state.progress.stopped
+            or any(issue.blocking for issue in state.issues) or ctx.judgments is None):
+        return None
+    for answer in sorted(ctx.judgments.records.values(), key=lambda node: node.id):
+        content = answer.content
+        if (answer.version != state.version or answer.status != "VERIFIED" or not isinstance(content, dict)
+                or content.get("goal_key") != "answer" or content.get("kind") != "decimal_equivalent"):
+            continue
+        result = ctx.results.get(answer.source_id)
+        if result is None or ctx.aliases.get(result.result_id) != answer.id:
+            continue
+        for entry in _owned_receipts(ctx, result):
+            if (entry.evidence_id not in answer.evidence_ids or entry.capture.mode != "mcp_stdio"
+                    or entry.capture.scope != ctx.scope or entry.receipt.tool_name != EQUIVALENT.tool_name):
+                continue
+            left, right = entry.receipt.arguments["left"], entry.receipt.arguments["right"]
+            rule = entry.receipt.result["rule"]
+            if rule == "trailing_zeros":
+                text = f"{left} 等于 {right}。小数末尾添上或去掉零，小数的大小不变。"
+            elif rule == "numeric_equivalence":
+                text = f"{left} 和 {right} 写法不同或相同，但所表示的数相等。"
+            else:
+                text = f"{left} 和 {right} 不相等。对齐小数点，逐位比较这些数。"
+            return {
+                "source": "delivery", "kind": "equivalence_result", "version": state.version,
+                "message_id": record_id(ctx.scope, "publication", state.version, answer.id),
+                "target_id": answer.id, "result_id": result.result_id, "text": text,
+            }
+    return None
 
 
 def correction_target(ctx: EvidenceContext, result: AgentResult) -> str:

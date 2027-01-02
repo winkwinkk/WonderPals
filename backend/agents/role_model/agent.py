@@ -290,8 +290,7 @@ def _project(report: VerificationReport, target: _Target) -> RoleResult:
                  and isinstance(target.proposition, RectangleCounterexample)
                  and target.proposition.expected and target.record.source_type in {"mischief", "clever"})
                 or (target.state.goal == "solve" and content.get("goal_key") == "calculation"
-                    and isinstance(target.proposition, RectangleCalculation)
-                    and target.proposition.kind == "rectangle_from_perimeter")
+                    and isinstance(target.proposition, RectangleCalculation))
             )
             if is_review:
                 return RoleResult(report, ArtifactProjection(

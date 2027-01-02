@@ -9,7 +9,8 @@ from backend.shared.state import Claim, DialogueState, Evidence, Issue
 
 from .counterexamples import add_proof, challenge, review, start_question
 from .decimal_task import (
-    comparison, correction, correction_target, ground_assertions, operand_id, register_assertion, start_comparison,
+    comparison, correction, correction_target, ground_assertions, operand_id, prepare_equivalence_publication,
+    register_assertion, start_comparison,
 )
 from .evidence import (
     Capture, EvidenceContext, NoCandidateObservation, Scope, ToolObservation, TrustedReceipt,
@@ -63,13 +64,14 @@ def _accept_receipt(ctx: EvidenceContext, event: DialogueEvent, capture: Capture
                "tool_result_id": receipt.tool_result_id, "request_id": receipt.request_id,
                "arguments": receipt.arguments, "result": receipt.result, "unit": capture.unit}
     keys = {"verify_same_perimeter_counterexample": {"target_perimeter": "perimeter"},
-            "rectangle_from_perimeter": {"length": "length", "perimeter": "perimeter"}}.get(receipt.tool_name, {})
+            "rectangle_from_perimeter": {"length": "length", "perimeter": "perimeter"},
+            "rectangle_metrics": {"length": "length", "width": "width"}}.get(receipt.tool_name, {})
     premises = [ctx.condition_nodes.get(key, ctx.conditions[key].id) for arg, key in keys.items()
                 if key in ctx.conditions and receipt.arguments[arg] == ctx.conditions[key].value
                 and capture.unit == ctx.conditions[key].unit]
     scoped = bool(keys) and len(premises) == len(keys)
-    if receipt.tool_name == "compare_decimal" and capture.unit is None:
-        operands = operand_id(ctx, receipt.arguments)
+    if receipt.tool_name in {"compare_decimal", "equivalent_decimal"} and capture.unit is None:
+        operands = operand_id(ctx, receipt.arguments, receipt.tool_name)
         if operands is not None:
             premises = [operands]
             scoped = True
@@ -288,7 +290,7 @@ def _update_work(state, ctx, current, cards, question):
     for node in state.claims:
         if node.id == question or node.version != ctx.version:
             continue
-        if isinstance(node.content, dict) and node.content.get("kind") in {"width", "area"}:
+        if isinstance(node.content, dict) and node.content.get("kind") in {"width", "perimeter", "area"}:
             continue  # The enclosing calculation is the actionable artifact.
         source = ctx.result_events.get(node.source_id, node.source_id)
         if (node.status == "PENDING" and isinstance(node.content, dict)
@@ -302,12 +304,20 @@ def _update_work(state, ctx, current, cards, question):
             if isinstance(node.content, dict) and node.content.get("kind") != "challenge_attempt":
                 work.append(_issue(ctx, "CHECK", node.id, source))
     if state.goal == "qa" and "answer" in done and not any(issue.blocking for issue in work):
-        rejected = {node.id for node in state.claims if node.version == ctx.version and node.status == "REJECTED"}
-        delivered = {current[target].content["corrects"] for node in current.values()
-                     if _goal(node) == "delivered" and node.status == "VERIFIED"
-                     for target in node.dependency_ids if _goal(current[target]) == "correction"}
-        if delivered and rejected <= delivered:
-            done.append("delivered")
+        delivered = [node for node in current.values()
+                     if node.version == ctx.version and _goal(node) == "delivered" and node.status == "VERIFIED"]
+        if state.constraints.get("problem_kind") == "decimal_equivalent":
+            if any(node.content.get("kind") == "equivalence_result" and len(node.dependency_ids) == 1
+                   and _goal(current[node.dependency_ids[0]]) == "answer"
+                   and current[node.dependency_ids[0]].content.get("kind") == "decimal_equivalent"
+                   for node in delivered):
+                done.append("delivered")
+        else:
+            rejected = {node.id for node in state.claims if node.version == ctx.version and node.status == "REJECTED"}
+            corrected_deliveries = {current[target].content["corrects"] for node in delivered
+                                    for target in node.dependency_ids if _goal(current[target]) == "correction"}
+            if corrected_deliveries and rejected <= corrected_deliveries:
+                done.append("delivered")
     state.issues = sorted(work, key=lambda issue: issue.id)
     state.completed_subgoals = done
 
@@ -507,6 +517,13 @@ def plan_published_calculation(snapshot: SessionSnapshot, context: EvidenceConte
     return _plan_published_message(snapshot, context, message_id, expected)
 
 
+def plan_published_equivalence(snapshot: SessionSnapshot, context: EvidenceContext,
+                               message_id: str) -> UpdatePlan:
+    """Acknowledge a verified decimal answer already saved in the student session."""
+    expected = prepare_equivalence_publication(snapshot.state, context)
+    return _plan_published_message(snapshot, context, message_id, expected)
+
+
 def _plan_published_message(snapshot: SessionSnapshot, context: EvidenceContext,
                             message_id: str, expected: dict | None) -> UpdatePlan:
     state = snapshot.state
@@ -524,13 +541,16 @@ def _plan_published_message(snapshot: SessionSnapshot, context: EvidenceContext,
     if ctx.use_changeset:
         ctx.graph.begin_changes()
     delivery_id = record_id(ctx.scope, "delivery", state.version, message_id)
-    content = {key: expected[key] for key in ("kind", "message_id", "target_id", "review_id", "result_id")}
+    content = {key: expected[key] for key in ("kind", "message_id", "target_id", "review_id", "result_id")
+               if key in expected}
+    reasons = {"counterexample_result": "Awaiting card proof", "calculation_result": "Awaiting calculation proof",
+               "equivalence_result": "Awaiting answer proof"}
     ctx.graph.add(Evidence(id=delivery_id, version=state.version, source_type="delivery", source_id=message_id,
                            content={**content, "goal_key": "delivered"}, status="PENDING",
                            dependency_ids=[], evidence_ids=[],
-                           reason="Awaiting card proof" if expected["kind"] == "counterexample_result"
-                           else "Awaiting calculation proof"))
-    add_proof(ctx, delivery_id, "support", dependencies=(expected["target_id"], expected["review_id"]))
+                           reason=reasons[expected["kind"]]))
+    dependencies = (content["target_id"], content["review_id"]) if "review_id" in content else (content["target_id"],)
+    add_proof(ctx, delivery_id, "support", dependencies=dependencies)
     reports = _refresh(updated, ctx, state, context)
     ctx.processed[message_id] = (fingerprint, "accepted")
     ctx.revision += 1
