@@ -12,6 +12,7 @@ from backend.agents.role_model import agent as role_model
 from backend.agents.role_model.verify import RETRY_TEACHING_FORMAT, VerifyReportError, prepare_verify
 from backend.knowledge.evidence import TrustedReceipt, record_id
 from backend.shared.runtime import AgentResult, DialogueEvent, ToolResult
+from .model_input import project_current_conditions
 
 
 class IntegratedRuntime:
@@ -210,6 +211,7 @@ class IntegratedRuntime:
         verify_diagnostics = [] if request.agent_id == "role_model" and request.action == "VERIFY" else None
         mischief_diagnostics = [] if request.agent_id == "mischief" and request.action == "CHALLENGE" else None
         def run_model(system, user, *, agent_id):
+            system, user = project_current_conditions(system, user, request)
             response = self.adapter.run(system, user, agent_id=agent_id)
             if isinstance(response, dict) and isinstance(response.get("events"), list):
                 responses.append({"events": [e for e in response["events"] if isinstance(e, dict)]})
